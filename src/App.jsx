@@ -622,6 +622,22 @@ export default function App() {
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3800);
+  };
+
+  // --- CARGA DE DATOS SEMILLA ---
+  const seedInitialData = async () => {
+    try {
+      for (const r of SEED_RACES) {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', r.id), r);
+      }
+      for (const p of SEED_PREDICTIONS) {
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'predictions', p.id), p);
+      }
+    } catch (err) {
+      console.error('Error cargando datos semilla:', err);
+    }
+  };
+
   // --- 1. INICIALIZAR AUTENTICACIÓN FIREBASE PRIMERO ---
   useEffect(() => {
     let active = true;
