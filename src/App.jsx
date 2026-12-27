@@ -369,27 +369,27 @@ const buildWeekendLabel = (startIso, endIso) => {
 // LOGO OFICIAL DEL REPO (/f1-logo.jpg) CON FALLBACK
 // ============================================================================
 function F1BrandLogo() {
-  const [imgError, setImgError] = useState(false);
-
-  if (imgError) {
-    return (
-      <div className="h-10 px-2.5 rounded bg-white flex items-center justify-center border border-zinc-700">
-        <span className="font-black italic tracking-tighter text-[#E10600] text-lg leading-none">
-          F1
-        </span>
-      </div>
-    );
+const calculateRaceScore = (race, answers = {}, sprintAnswers = {}) => {
+  if (!race) return 0;
+  let total = 0;
+  const questions = mergeWithDefaultQuestions(race.questions, DEFAULT_QUESTIONS);
+  const results = race.results || {};
+  questions.forEach((q) => {
+    const official = results[q.id];
+    const picked = answers?.[q.id];
+    if (official !== undefined && official !== '' && picked === official) {
+      total += Number(q.points) || 0;
+    }
+  });
+  if (race.hasSprint && race.sprintResults) {
+    Object.entries(race.sprintResults).forEach(([sqId, official]) => {
+      if (official !== undefined && official !== '' && sprintAnswers?.[sqId] === official) {
+        total += 1;
+      }
+    });
   }
-
-  return (
-    <img
-      src="/f1-logo.jpg"
-      alt="F1UM CABA Logo"
-      onError={() => setImgError(true)}
-      className="h-10 w-auto max-w-[120px] object-contain rounded bg-white px-1.5 py-0.5 border border-zinc-700"
-    />
-  );
-}
+  return total;
+};
 
 // ============================================================================
 // COMPONENTE PRINCIPAL
@@ -972,23 +972,78 @@ export default function App() {
     }
   };
 
-  const handleSyncQuestionsToAllRaces = async () => {
-    if (!isAdmin || races.length === 0) return;
+  const handleAddBonusQuestion = () => {
+    const cleanLabel = (bonusDraft.label || '').trim();
+    if (!cleanLabel) {
+      notifyAdmin('Escribí el texto de la pregunta bonus.');
+      return;
+    }
+    const options = (bonusDraft.optionsText || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const newQ = {
+      id: `bonus_${Date.now()}`,
+      label: cleanLabel,
+      type: bonusDraft.isApprox ? 'approx' : 'choice',
+      points: Number(bonusDraft.points) || 1,
+      options,
+      isBonus: true,
+    };
+    setQuestionsDraft((prev) => [...prev, newQ]);
+    setBonusDraft({ label: '', points: 1, isApprox: false, optionsText: '' });
+    notifyAdmin('Pregunta bonus agregada. Tocá "Guardar Resultados y Puntajes" para confirmar.');
+  };
+
+  const handleRemoveBonusQuestion = (qId) => {
+    setQuestionsDraft((prev) => prev.filter((q) => q.id !== qId));
+  };
+
+  const handleAddSprintBonusQuestion = () => {
+    const cleanLabel = (sprintBonusDraft.label || '').trim();
+    if (!cleanLabel) {
+      notifyAdmin('Escribí el texto de la pregunta bonus de la Sprint.');
+      return;
+    }
+    const options = (sprintBonusDraft.optionsText || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const newQ = {
+      id: `sprint_bonus_${Date.now()}`,
+      label: cleanLabel,
+      type: sprintBonusDraft.isApprox
+        ? options.length
+          ? 'approx'
+          : 'approx_text'
+        : options.length
+        ? 'choice'
+        : 'approx_text',
+      points: Number(sprintBonusDraft.points) || 1,
+      options,
+      isBonus: true,
+    };
+    setSprintTemplate((prev) => [...prev, newQ]);
+    setSprintBonusDraft({ label: '', points: 1, isApprox: false, optionsText: '' });
+    notifyAdmin('Bonus de Sprint agregado. Tocá "Guardar Plantilla Sprint" para confirmar.');
+  };
+
+  const handleRemoveSprintBonusQuestion = (qId) => {
+    setSprintTemplate((prev) => prev.filter((q) => q.id !== qId));
+  };
+
+  const handleSaveSprintTemplate = async () => {
+    if (!isAdmin) return;
     try {
-      const batch = writeBatch(db);
-      races.forEach((race) => {
-        const merged = mergeWithDefaultQuestions(race.questions, DEFAULT_QUESTIONS);
-        batch.set(
-          doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id),
-          { questions: merged },
-          { merge: true }
-        );
-      });
-      await batch.commit();
-      notifyAdmin(`Preguntas fijas sincronizadas en los ${races.length} GPs creados.`);
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprint'),
+        { questions: sprintTemplate, updatedAt: Date.now() },
+        { merge: true }
+      );
+      notifyAdmin('Plantilla Sprint guardada correctamente.');
     } catch (err) {
       console.error(err);
-      notifyAdmin('Error sincronizando preguntas en los GPs.');
+      notifyAdmin('Error guardando Plantilla Sprint.');
     }
   };
 
