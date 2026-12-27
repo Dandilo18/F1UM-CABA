@@ -1866,6 +1866,21 @@ export default function App() {
                 <div className="text-xs text-zinc-400 mb-2">
                   {activeRankingRace ? `${activeRankingRace.name} • ${activeRankingRace.circuit}` : 'Carrera'}
                 </div>
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead>
+                    <tr className="border-b border-zinc-800 text-xs text-zinc-400 uppercase">
+                      <th className="py-2 pr-3">#</th>
+                      <th className="py-2 px-3">Jugador</th>
+                      <th className="py-2 px-3">Piloto</th>
+                      <th className="py-2 pl-3 text-right">Puntos</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {raceStandings.map((row, idx) => (
+                      <tr key={row.userId} className="border-b border-zinc-800/60">
+                        <td className="py-2.5 pr-3 font-black text-[#E10600]">{idx + 1}</td>
+                        <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
+                        <td className="py-2.5 px-3 text-zinc-300">{row.favoriteDriver}</td>
                         <td className="py-2.5 pl-3 text-right font-black text-white">{row.points}</td>
                       </tr>
                     ))}
