@@ -207,7 +207,7 @@ function F1BrandLogo() {
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('prode'); // 'prode' | 'standings' | 'calendar' | 'profile' | 'admin'
+  const [activeTab, setActiveTab] = useState('standings'); // 'standings' | 'prode' | 'calendar' | 'profile' | 'admin'
   const [adminSubTab, setAdminSubTab] = useState('races'); // 'races' | 'score' | 'sprint' | 'users'
 
   // Auth Modal
@@ -228,6 +228,7 @@ export default function App() {
 
   // Selección activa de carrera
   const [selectedRaceId, setSelectedRaceId] = useState('gp-01');
+  const [selectedRankingRaceId, setSelectedRankingRaceId] = useState('gp-01');
   const [pickDraft, setPickDraft] = useState({});
   const [sprintDraft, setSprintDraft] = useState({});
   const [saveBanner, setSaveBanner] = useState('');
@@ -314,12 +315,30 @@ export default function App() {
             sprintResults: {},
           }));
           setRaces(seeded);
+          setSelectedRaceId((prev) => prev || seeded[0].id);
+          setSelectedRankingRaceId((prev) => prev || seeded[0].id);
+          setEditingRaceId((prev) => prev || seeded[0].id);
         } else {
           list.sort((a, b) => (a.round || 99) - (b.round || 99));
           setRaces(list);
+          setSelectedRaceId((prev) => (list.some((r) => r.id === prev) ? prev : list[0].id));
+          setSelectedRankingRaceId((prev) =>
+            list.some((r) => r.id === prev) ? prev : list[0].id
+          );
+          setEditingRaceId((prev) => (list.some((r) => r.id === prev) ? prev : list[0].id));
         }
       },
-      (err) => console.error('Error leyendo races:', err)
+      (err) => {
+        console.error('Error leyendo races:', err);
+        const fallback = CALENDAR_2027.map((r) => ({
+          ...r,
+          locked: false,
+          questions: DEFAULT_QUESTIONS,
+          results: {},
+          sprintResults: {},
+        }));
+        setRaces(fallback);
+      }
     );
 
     const unsubPicks = onSnapshot(
@@ -496,6 +515,31 @@ export default function App() {
     return Array.from(map.values()).sort((a, b) => b.points - a.points);
   }, [picks, races, usersMeta, sprintTemplate]);
 
+  // Ranking individual de la carrera seleccionada (pasadas o actuales)
+  const raceStandings = useMemo(() => {
+    const race = races.find((r) => r.id === selectedRankingRaceId) || races[0] || null;
+    if (!race) return [];
+
+    const racePicks = picks.filter((p) => p.raceId === race.id);
+    const list = racePicks.map((p) => {
+      const meta = usersMeta.find((u) => u.id === p.userId);
+      return {
+        userId: p.userId,
+        nickname: meta?.nickname || p.email?.split('@')[0] || `Jugador ${p.userId.slice(0, 5)}`,
+        favoriteTeam: meta?.favoriteTeam || '-',
+        favoriteDriver: meta?.favoriteDriver || '-',
+        points: calculateRaceScore(race, p.answers, p.sprintAnswers),
+      };
+    });
+
+    return list.sort((a, b) => b.points - a.points);
+  }, [picks, races, usersMeta, selectedRankingRaceId, sprintTemplate]);
+
+  const activeRankingRace = useMemo(
+    () => races.find((r) => r.id === selectedRankingRaceId) || races[0] || null,
+    [races, selectedRankingRaceId]
+  );
+
   // --------------------------------------------------------------------------
   // ACCIONES AUTH
   // --------------------------------------------------------------------------
@@ -522,7 +566,7 @@ export default function App() {
   const handleLogout = async () => {
     try {
       await signOut(auth);
-      setActiveTab('prode');
+      setActiveTab('standings');
     } catch (err) {
       console.error('Error cerrando sesión:', err);
     }
@@ -1229,43 +1273,187 @@ export default function App() {
 
         {/* ================= POSICIONES ================= */}
         {activeTab === 'standings' && (
-          <div className="bg-[#141418] border border-zinc-800 border-l-4 border-l-[#E10600] rounded-xl p-5 space-y-4">
-            <h2 className="text-lg font-black uppercase text-white">
-              Tabla de Posiciones • F1UM CABA
-            </h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm border-collapse">
-                <thead>
-                  <tr className="border-b border-zinc-800 text-xs text-zinc-400 uppercase">
-                    <th className="py-2.5 pr-3">#</th>
-                    <th className="py-2.5 px-3">Jugador</th>
-                    <th className="py-2.5 px-3">Equipo</th>
-                    <th className="py-2.5 px-3">Piloto</th>
-                    <th className="py-2.5 px-3">Prodes</th>
-                    <th className="py-2.5 pl-3 text-right">Puntos</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {standings.map((row, idx) => (
-                    <tr key={row.userId} className="border-b border-zinc-800/60">
-                      <td className="py-3 pr-3 font-black text-[#E10600]">{idx + 1}</td>
-                      <td className="py-3 px-3 font-bold text-white">{row.nickname}</td>
-                      <td className="py-3 px-3 text-zinc-300">{row.favoriteTeam}</td>
-                      <td className="py-3 px-3 text-zinc-300">{row.favoriteDriver}</td>
-                      <td className="py-3 px-3 text-zinc-400">{row.picksCount}</td>
-                      <td className="py-3 pl-3 text-right font-black text-white">{row.points}</td>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* TABLA GENERAL FIJA A LA IZQUIERDA */}
+            <section className="lg:col-span-5 lg:sticky lg:top-24 bg-[#141418] border border-zinc-800 border-l-4 border-l-[#E10600] rounded-xl p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-black uppercase text-white">
+                    Tabla General
+                  </h2>
+                  <p className="text-xs text-zinc-400">
+                    Acumulado fijo de todas las carreras
+                  </p>
+                </div>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-300">
+                  {standings.length} jugadores
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                  <thead>
+                    <tr className="border-b border-zinc-800 text-[11px] text-zinc-400 uppercase">
+                      <th className="py-2 pr-2">#</th>
+                      <th className="py-2 px-2">Jugador</th>
+                      <th className="py-2 px-2 hidden sm:table-cell">Equipo</th>
+                      <th className="py-2 pl-2 text-right">Pts</th>
                     </tr>
+                  </thead>
+                  <tbody>
+                    {standings.map((row, idx) => (
+                      <tr key={row.userId} className="border-b border-zinc-800/60">
+                        <td className="py-2.5 pr-2 font-black text-[#E10600]">{idx + 1}</td>
+                        <td className="py-2.5 px-2 font-bold text-white">
+                          <div>{row.nickname}</div>
+                          <div className="text-[10px] text-zinc-400 sm:hidden">
+                            {row.favoriteTeam}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-2 text-zinc-300 hidden sm:table-cell">
+                          {row.favoriteTeam}
+                        </td>
+                        <td className="py-2.5 pl-2 text-right font-black text-white">
+                          {row.points}
+                        </td>
+                      </tr>
+                    ))}
+                    {standings.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="py-6 text-center text-zinc-500">
+                          Aún no hay puntos calculados.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* RANKING POR CARRERA / PRODE A LA DERECHA */}
+            <section className="lg:col-span-7 bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+                <div>
+                  <h2 className="text-base font-black uppercase text-white">
+                    Ranking por Carrera
+                  </h2>
+                  <p className="text-xs text-zinc-400">
+                    Revisá el resultado de cualquier fecha pasada o actual
+                  </p>
+                </div>
+                <select
+                  value={selectedRankingRaceId}
+                  onChange={(e) => setSelectedRankingRaceId(e.target.value)}
+                  className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-white min-w-[220px]"
+                >
+                  {races.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      R{r.round} • {r.name} ({r.date})
+                    </option>
                   ))}
-                  {standings.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="py-6 text-center text-zinc-500">
-                        Aún no hay puntos calculados.
-                      </td>
+                </select>
+              </div>
+
+              {/* PODIO VISUAL (2DO - 1RO - 3RO) */}
+              {raceStandings.length > 0 && (
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-4 items-end pt-2 pb-1">
+                  {/* 2DO LUGAR - PLATA */}
+                  <div className="order-1 bg-gradient-to-b from-zinc-300/20 to-[#0b0b0d] border border-zinc-300/60 rounded-xl p-3 text-center h-32 sm:h-36 flex flex-col justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-zinc-200">
+                      2° Plata
+                    </span>
+                    {raceStandings[1] ? (
+                      <>
+                        <div className="font-black text-xs sm:text-sm text-white truncate">
+                          {raceStandings[1].nickname}
+                        </div>
+                        <div className="text-base sm:text-lg font-black text-zinc-200">
+                          {raceStandings[1].points} pts
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-xs text-zinc-600 my-auto">—</div>
+                    )}
+                  </div>
+
+                  {/* 1ER LUGAR - ORO */}
+                  <div className="order-2 bg-gradient-to-b from-amber-400/25 to-[#0b0b0d] border-2 border-amber-400 rounded-xl p-3.5 text-center h-40 sm:h-44 flex flex-col justify-between shadow-lg shadow-amber-500/10">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                      1° Oro
+                    </span>
+                    {raceStandings[0] ? (
+                      <>
+                        <div className="font-black text-sm sm:text-base text-white truncate">
+                          {raceStandings[0].nickname}
+                        </div>
+                        <div className="text-xl sm:text-2xl font-black text-amber-300">
+                          {raceStandings[0].points} pts
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-xs text-zinc-600 my-auto">—</div>
+                    )}
+                  </div>
+
+                  {/* 3ER LUGAR - BRONCE */}
+                  <div className="order-3 bg-gradient-to-b from-amber-700/25 to-[#0b0b0d] border border-amber-700/70 rounded-xl p-3 text-center h-28 sm:h-32 flex flex-col justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-500">
+                      3° Bronce
+                    </span>
+                    {raceStandings[2] ? (
+                      <>
+                        <div className="font-black text-xs sm:text-sm text-white truncate">
+                          {raceStandings[2].nickname}
+                        </div>
+                        <div className="text-base sm:text-lg font-black text-amber-500">
+                          {raceStandings[2].points} pts
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-xs text-zinc-600 my-auto">—</div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* DETALLE COMPLETO DE LA CARRERA */}
+              <div className="overflow-x-auto">
+                <div className="text-xs text-zinc-400 mb-2">
+                  {activeRankingRace
+                    ? `${activeRankingRace.name} • ${activeRankingRace.circuit}`
+                    : 'Carrera'}
+                </div>
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead>
+                    <tr className="border-b border-zinc-800 text-xs text-zinc-400 uppercase">
+                      <th className="py-2 pr-3">#</th>
+                      <th className="py-2 px-3">Jugador</th>
+                      <th className="py-2 px-3">Piloto</th>
+                      <th className="py-2 pl-3 text-right">Puntos</th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {raceStandings.map((row, idx) => (
+                      <tr key={row.userId} className="border-b border-zinc-800/60">
+                        <td className="py-2.5 pr-3 font-black text-[#E10600]">{idx + 1}</td>
+                        <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
+                        <td className="py-2.5 px-3 text-zinc-300">{row.favoriteDriver}</td>
+                        <td className="py-2.5 pl-3 text-right font-black text-white">
+                          {row.points}
+                        </td>
+                      </tr>
+                    ))}
+                    {raceStandings.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="py-6 text-center text-zinc-500">
+                          Todavía no hay prodes cargados para esta carrera.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
         )}
 
