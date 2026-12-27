@@ -41,6 +41,7 @@ import {
   Mail,
   KeyRound,
   Camera,
+  Check,
 } from 'lucide-react';
 
 // --- CONFIGURACIÓN E INICIALIZACIÓN DE FIREBASE (F1UM CABA) ---
@@ -48,7 +49,7 @@ const firebaseConfig =
   typeof __firebase_config !== 'undefined'
     ? JSON.parse(__firebase_config)
     : {
-        apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyCJniw54nJYfN1cihR8sbPtzs0JumFZfVI',
+        apiKey: 'AIzaSyBNBBa7wM8Zb08PUhPwvyqyrGegdkuN37o',
         authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'f1um-caba.firebaseapp.com',
         projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'f1um-caba',
         storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'f1um-caba.firebasestorage.app',
