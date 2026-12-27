@@ -1734,25 +1734,18 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {preseasonPicks.map((row) => {
-                      const meta = usersMeta.find((u) => u.id === row.userId);
-                      return (
-                        <tr key={row.id} className="border-b border-zinc-800/60">
-                          <td className="py-2 pr-3 font-semibold text-white">
-                            {meta?.nickname || row.email?.split('@')[0] || row.userId.slice(0, 6)}
-                          </td>
-                          {preseasonTemplate.map((q) => (
-                            <td key={q.id} className="py-2 px-3">
-                              {row.answers?.[q.id] ?? row[q.id] ?? '—'}
-                            </td>
-                          ))}
-                        </tr>
-                      );
-                    })}
-                    {preseasonPicks.length === 0 && (
+                    {raceStandings.map((row, idx) => (
+                      <tr key={row.userId} className="border-b border-zinc-800/60">
+                        <td className="py-2.5 pr-3 font-black text-[#E10600]">{idx + 1}</td>
+                        <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
+                        <td className="py-2.5 px-3 text-zinc-300">{row.favoriteDriver}</td>
+                        <td className="py-2.5 pl-3 text-right font-black text-white">{row.points}</td>
+                      </tr>
+                    ))}
+                    {raceStandings.length === 0 && (
                       <tr>
-                        <td colSpan={1 + preseasonTemplate.length} className="py-4 text-center text-zinc-500">
-                          Todavía no hay pronósticos de pretemporada cargados.
+                        <td colSpan={4} className="py-6 text-center text-zinc-500">
+                          Todavía no hay prodes cargados para esta carrera.
                         </td>
                       </tr>
                     )}
