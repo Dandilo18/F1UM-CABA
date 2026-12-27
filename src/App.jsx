@@ -238,6 +238,17 @@ const NUMBERS_1_TO_22 = Array.from({ length: 22 }, (_, i) => String(i + 1));
 // Sin carrera precargada de Bahréin (las carreras se cargan y gestionan desde Firestore/Admin)
 const CALENDAR_2027 = [];
 
+const mergeWithDefaultQuestions = (existingQuestions = [], defaults = []) => {
+  const safeExisting = Array.isArray(existingQuestions) ? existingQuestions : [];
+  const defaultIds = new Set(defaults.map((q) => q.id));
+  const mergedDefaults = defaults.map((dq) => {
+    const prev = safeExisting.find((eq) => eq.id === dq.id);
+    return prev ? { ...dq, points: prev.points ?? dq.points } : dq;
+  });
+  const extras = safeExisting.filter((eq) => eq.isBonus || !defaultIds.has(eq.id));
+  return [...mergedDefaults, ...extras];
+};
+
 const DEFAULT_QUESTIONS = [
   { id: 'pole', label: '¿Quién obtendrá la pole position?', type: 'driver', points: 3, options: DRIVERS_2027, isFixed: true },
   { id: 'q11', label: '¿Quién quedara 11° en la qualy?', type: 'driver', points: 2, options: DRIVERS_2027, isFixed: true },
@@ -626,9 +637,7 @@ export default function App() {
     const r = races.find((item) => item.id === editingRaceId) || races[0];
     if (!r) return;
     setResultsDraft(r.results || {});
-    setQuestionsDraft(
-      Array.isArray(r.questions) && r.questions.length ? r.questions : DEFAULT_QUESTIONS
-    );
+    setQuestionsDraft(mergeWithDefaultQuestions(r.questions, DEFAULT_QUESTIONS));
   }, [editingRaceId, races]);
 
   useEffect(() => {
@@ -781,16 +790,17 @@ export default function App() {
       const pickId = `${user.uid}_${selectedRace.id}`;
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'picks', pickId),
-        {
-          userId: user.uid,
-          email: (user.email || '').toLowerCase(),
-          raceId: selectedRace.id,
-          answers: pickDraft,
-          sprintAnswers: sprintDraft,
-          updatedAt: Date.now(),
-        },
-        { merge: true }
-      );
+    const unsubSprint = onSnapshot(
+      configRef,
+      (snap) => {
+        if (snap.exists() && Array.isArray(snap.data().questions)) {
+          setSprintTemplate(
+            mergeWithDefaultQuestions(snap.data().questions, DEFAULT_SPRINT_QUESTIONS)
+          );
+        }
+      },
+      (err) => console.error('Error leyendo sprint config:', err)
+    );
       setSaveBanner('¡Prode guardado en F1UM CABA!');
       setTimeout(() => setSaveBanner(''), 3000);
     } catch (err) {
@@ -962,74 +972,23 @@ export default function App() {
     }
   };
 
-  const handleAddBonusQuestion = () => {
-    const label = bonusDraft.label.trim();
-    if (!label) {
-      notifyAdmin('Escribí la pregunta bonus antes de agregarla.');
-      return;
-    }
-    const options = bonusDraft.optionsText
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    const newBonus = {
-      id: `bonus_${Date.now()}`,
-      label,
-      type: bonusDraft.isApprox ? 'approx' : 'choice',
-      points: Number(bonusDraft.points) || 1,
-      options,
-      isBonus: true,
-    };
-    setQuestionsDraft((prev) => [...prev, newBonus]);
-    setBonusDraft({ label: '', points: 1, isApprox: false, optionsText: '' });
-    notifyAdmin('Pregunta bonus agregada. Tocá "Guardar Resultados y Puntajes" para confirmar.');
-  };
-
-  const handleRemoveBonusQuestion = (questionId) => {
-    setQuestionsDraft((prev) => prev.filter((q) => q.id !== questionId));
-  };
-
-  const handleAddSprintBonusQuestion = () => {
-    const label = sprintBonusDraft.label.trim();
-    if (!label) {
-      notifyAdmin('Escribí la pregunta bonus de la Sprint antes de agregarla.');
-      return;
-    }
-    const options = sprintBonusDraft.optionsText
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    const newSprintBonus = {
-      id: `sprint_bonus_${Date.now()}`,
-      label,
-      type: sprintBonusDraft.isApprox ? (options.length ? 'approx' : 'approx_text') : 'choice',
-      points: Number(sprintBonusDraft.points) || 1,
-      options,
-      isBonus: true,
-    };
-    setSprintTemplate((prev) => [...prev, newSprintBonus]);
-    setSprintBonusDraft({ label: '', points: 1, isApprox: false, optionsText: '' });
-    notifyAdmin('Pregunta bonus de Sprint agregada. Tocá "Guardar Plantilla Sprint" para confirmar.');
-  };
-
-  const handleRemoveSprintBonusQuestion = (questionId) => {
-    setSprintTemplate((prev) => prev.filter((q) => q.id !== questionId));
-  };
-
-  const handleSaveSprintTemplate = async () => {
-    if (!isAdmin) return;
+  const handleSyncQuestionsToAllRaces = async () => {
+    if (!isAdmin || races.length === 0) return;
     try {
-      await setDoc(
-        doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprint'),
-        { questions: sprintTemplate, updatedAt: Date.now() },
-        { merge: true }
-      );
-      notifyAdmin('Plantilla Sprint guardada correctamente.');
+      const batch = writeBatch(db);
+      races.forEach((race) => {
+        const merged = mergeWithDefaultQuestions(race.questions, DEFAULT_QUESTIONS);
+        batch.set(
+          doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id),
+          { questions: merged },
+          { merge: true }
+        );
+      });
+      await batch.commit();
+      notifyAdmin(`Preguntas fijas sincronizadas en los ${races.length} GPs creados.`);
     } catch (err) {
       console.error(err);
-      notifyAdmin('Error guardando plantilla Sprint.');
+      notifyAdmin('Error sincronizando preguntas en los GPs.');
     }
   };
 
@@ -1325,7 +1284,7 @@ export default function App() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {(selectedRace.questions || DEFAULT_QUESTIONS).map((q) => {
+                  {mergeWithDefaultQuestions(selectedRace.questions, DEFAULT_QUESTIONS).map((q) => {
                     const isApprox = q.type === 'approx';
                     return (
                       <div
@@ -1391,7 +1350,7 @@ export default function App() {
                       <span>Preguntas de la Carrera Sprint</span>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {sprintTemplate.map((sq) => {
+                      {mergeWithDefaultQuestions(sprintTemplate, DEFAULT_SPRINT_QUESTIONS).map((sq) => {
                         const isApprox = sq.type === 'approx' || sq.type === 'approx_text';
                         return (
                           <div
@@ -1914,42 +1873,25 @@ export default function App() {
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <select
-                        value={scheduleEditorRaceId}
-                        onChange={(e) => handleSelectScheduleRace(e.target.value)}
-                        className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white min-w-[220px]"
-                      >
-                        <option value="">-- Nuevo GP --</option>
-                        {races.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            R{r.round} • {r.name}
-                          </option>
-                        ))}
-                      </select>
-                      {scheduleEditorRaceId && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setScheduleEditorRaceId('');
-                            setScheduleDraft({
-                              name: '',
-                              circuit: '',
-                              date: '2027-03-14',
-                              weekendStart: '2027-03-12',
-                              weekendEnd: '2027-03-14',
-                              flag: '🏁',
-                              weekendLabel: '12 al 14 de marzo',
-                              hasSprint: false,
-                              sessions: applySessionTemplate(false),
-                            });
-                          }}
-                          className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-amber-300 flex items-center gap-1"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          Nuevo GP
-                        </button>
-                      )}
-                    </div>
+                  <select
+                    value={editingRaceId}
+                    onChange={(e) => setEditingRaceId(e.target.value)}
+                    className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  >
+                    {races.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        R{Number(r.round) || 1} • {r.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleSyncQuestionsToAllRaces}
+                    className="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black"
+                  >
+                    Aplicar fijas a todos los GPs
+                  </button>
+                </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
