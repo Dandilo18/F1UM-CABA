@@ -474,6 +474,15 @@ export default function App() {
     [user]
   );
 
+  // Perfil del usuario actual (evita ReferenceError: currentUserMeta is not defined)
+  const currentUserMeta = useMemo(() => {
+    if (!user || user.isAnonymous) return null;
+    const byId = usersMeta.find((u) => u.id === user.uid || u.uid === user.uid);
+    if (byId) return byId;
+    const emailLower = (user.email || '').toLowerCase();
+    return usersMeta.find((u) => (u.email || '').toLowerCase() === emailLower) || null;
+  }, [usersMeta, user]);
+
   // Plantilla Sprint combinada: hereda TODAS las preguntas de Plantilla Carrera + extras de Sprint
   const sprintFullTemplate = useMemo(
     () => [...DEFAULT_QUESTIONS, ...mergeWithDefaultQuestions(sprintExtraTemplate, DEFAULT_SPRINT_EXTRA_QUESTIONS)],
@@ -494,6 +503,96 @@ export default function App() {
       favoriteDriver: currentUserMeta?.favoriteDriver || DRIVERS_2027[0],
     });
   }, [currentUserMeta, user]);
+
+  // Escuchar sesión de Firebase Auth
+  useEffect(() => {
+    let active = true;
+    setPersistence(auth, browserLocalPersistence).catch(() => {});
+
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (firebaseUser) => {
+        if (!active) return;
+        setUser(firebaseUser || null);
+        setLoading(false);
+      },
+      (err) => {
+        console.error('Error en onAuthStateChanged:', err);
+        if (active) setLoading(false);
+      }
+    );
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
+
+  // Suscripciones en tiempo real a Firestore
+  useEffect(() => {
+    if (!user || user.isAnonymous) {
+      setRaces([]);
+      setPicks([]);
+      setUsersMeta([]);
+      setPreseasonPicks([]);
+      return;
+    }
+
+    const basePath = ['artifacts', appId, 'public', 'data'];
+
+    const unsubRaces = onSnapshot(
+      collection(db, ...basePath, 'races'),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => (Number(a.round) || 0) - (Number(b.round) || 0));
+        setRaces(list);
+        if (list.length > 0) {
+          setSelectedRaceId((prev) => prev || list[0].id);
+          setSelectedRankingRaceId((prev) => prev || list[0].id);
+          setEditingRaceId((prev) => prev || list[0].id);
+          setScheduleEditorRaceId((prev) => prev || list[0].id);
+        }
+      },
+      (err) => console.error('Error leyendo races:', err)
+    );
+
+    const unsubPicks = onSnapshot(
+      collection(db, ...basePath, 'picks'),
+      (snap) => setPicks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Error leyendo picks:', err)
+    );
+
+    const unsubUsers = onSnapshot(
+      collection(db, ...basePath, 'users'),
+      (snap) => setUsersMeta(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Error leyendo users:', err)
+    );
+
+    const unsubPreseason = onSnapshot(
+      collection(db, ...basePath, 'preseason'),
+      (snap) => setPreseasonPicks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Error leyendo preseason:', err)
+    );
+
+    const unsubSprintConfig = onSnapshot(
+      doc(db, ...basePath, 'config', 'sprint'),
+      (snap) => {
+        if (snap.exists() && Array.isArray(snap.data()?.questions)) {
+          setSprintExtraTemplate(snap.data().questions);
+        }
+      },
+      (err) => console.error('Error leyendo config/sprint:', err)
+    );
+
+    return () => {
+      unsubRaces();
+      unsubPicks();
+      unsubUsers();
+      unsubPreseason();
+      unsubSprintConfig();
+    };
+  }, [user]);
 
   const selectedRace = useMemo(
     () => races.find((r) => r.id === selectedRaceId) || races[0] || null,
