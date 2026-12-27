@@ -278,21 +278,9 @@ export default function App() {
         console.warn('Persistencia local no disponible:', e);
       }
 
-      unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
-        if (currentUser) {
-          setUser(currentUser);
-          setLoading(false);
-        } else {
-          try {
-            const cred = await signInAnonymously(auth);
-            setUser(cred.user);
-          } catch (err) {
-            console.error('Error en signInAnonymously:', err);
-            setUser(null);
-          } finally {
-            setLoading(false);
-          }
-        }
+      unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+        setUser(currentUser);
+        setLoading(false);
       });
     })();
 
@@ -303,6 +291,8 @@ export default function App() {
   // SUSCRIPCIONES FIRESTORE
   // --------------------------------------------------------------------------
   useEffect(() => {
+    if (!user || user.isAnonymous) return;
+
     const racesRef = collection(db, 'artifacts', appId, 'public', 'data', 'races');
     const picksRef = collection(db, 'artifacts', appId, 'public', 'data', 'picks');
     const usersRef = collection(db, 'artifacts', appId, 'public', 'data', 'users');
@@ -746,6 +736,110 @@ export default function App() {
           <p className="text-sm font-semibold tracking-wide text-zinc-300">
             Cargando F1UM CABA...
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  // PANTALLA PREVIA DE INGRESO / REGISTRO (SI NO HAY SESIÓN INICIADA)
+  // --------------------------------------------------------------------------
+  if (!user || user.isAnonymous) {
+    return (
+      <div className="min-h-screen bg-[#0b0b0d] text-zinc-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-[#141418] border border-zinc-800 border-t-4 border-t-[#E10600] rounded-xl p-6 space-y-5">
+          <div className="flex items-center gap-3">
+            <F1BrandLogo />
+            <div>
+              <h1 className="text-lg font-black uppercase text-white leading-tight">
+                F1UM CABA
+              </h1>
+              <p className="text-xs text-zinc-400">
+                Iniciá sesión o registrate para acceder al prode
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('login');
+                setAuthError('');
+              }}
+              className={`py-2 rounded-lg text-xs font-bold ${
+                authMode === 'login' ? 'bg-[#E10600] text-white' : 'bg-[#0b0b0d] text-zinc-400'
+              }`}
+            >
+              Ingresar
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('register');
+                setAuthError('');
+              }}
+              className={`py-2 rounded-lg text-xs font-bold ${
+                authMode === 'register' ? 'bg-[#E10600] text-white' : 'bg-[#0b0b0d] text-zinc-400'
+              }`}
+            >
+              Registrarse
+            </button>
+          </div>
+
+          <form onSubmit={handleAuthSubmit} className="space-y-3">
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">Correo electrónico</label>
+              <input
+                type="email"
+                required
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder=""
+                className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-zinc-400 mb-1">Contraseña</label>
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 pr-10 text-sm text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                  aria-label="Mostrar u ocultar contraseña"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            {authError && (
+              <div className="text-xs text-red-400 flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={authBusy}
+              className="w-full py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold disabled:opacity-50"
+            >
+              {authBusy
+                ? 'Procesando...'
+                : authMode === 'login'
+                ? 'Entrar a F1UM CABA'
+                : 'Registrarme'}
+            </button>
+          </form>
         </div>
       </div>
     );
