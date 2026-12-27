@@ -34,8 +34,6 @@ import {
   ChevronUp,
   RotateCcw,
   Save,
-  AlertCircle,
-  Check,
   Clock,
   SlidersHorizontal,
   UserCircle,
@@ -45,14 +43,18 @@ import {
   Camera,
 } from 'lucide-react';
 
-// --- CONFIGURACIÓN E INICIALIZACIÓN DE FIREBASE ---
+// --- CONFIGURACIÓN E INICIALIZACIÓN DE FIREBASE (F1UM CABA) ---
 const firebaseConfig =
   typeof __firebase_config !== 'undefined'
     ? JSON.parse(__firebase_config)
     : {
-        apiKey: 'demo-key',
-        authDomain: 'demo.firebaseapp.com',
-        projectId: 'demo-project',
+        apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyCJniw54nJYfN1cihR8sbPtzs0JumFZfVI',
+        authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'f1um-caba.firebaseapp.com',
+        projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'f1um-caba',
+        storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'f1um-caba.firebasestorage.app',
+        messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '493262365071',
+        appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:493262365071:web:57045c92c61e57c9d3ebfa',
+        measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-GDWNWT5J6Q',
       };
 
 const app = initializeApp(firebaseConfig);
@@ -566,6 +568,7 @@ export default function App() {
         }
       } catch (err) {
         console.error('Error al autenticar:', err);
+        setLoading(false);
       }
     };
     initAuth();
@@ -582,16 +585,23 @@ export default function App() {
     const predsRef = collection(db, 'artifacts', appId, 'public', 'data', 'predictions');
     const profilesRef = collection(db, 'artifacts', appId, 'public', 'data', 'profiles');
 
-    const unsubRaces = onSnapshot(racesRef, (snapshot) => {
-      const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-      list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-      setRaces(list);
-      setLoading(false);
-      if (list.length === 0 && !seedLoaded) {
-        setSeedLoaded(true);
-        seedInitialData();
+    const unsubRaces = onSnapshot(
+      racesRef,
+      (snapshot) => {
+        const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        setRaces(list);
+        setLoading(false);
+        if (list.length === 0 && !seedLoaded) {
+          setSeedLoaded(true);
+          seedInitialData();
+        }
+      },
+      (err) => {
+        console.error('Error leyendo carreras:', err);
+        setLoading(false);
       }
-    });
+    );
 
     const unsubPreds = onSnapshot(predsRef, (snapshot) => {
       setPredictions(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
