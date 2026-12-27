@@ -774,8 +774,9 @@ export default function App() {
         setShowAuthModal(false);
         showToast('Sesión iniciada.');
       }
-    } catch {
-      setAuthError('Revisá el email y la contraseña.');
+    } catch (err) {
+      const code = err?.code || 'unknown';
+      setAuthError(`Error (${code}): ${err?.message || 'Revisá el email y la contraseña.'}`);
     } finally {
       setAuthBusy(false);
     }
