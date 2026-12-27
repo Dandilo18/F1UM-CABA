@@ -233,132 +233,74 @@ const applySessionTemplate = (hasSprint, existingSessions = []) => {
   }));
 };
 
-// ============================================================================
-// LOGO OFICIAL DEL REPO (/f1-logo.jpg) CON FALLBACK
-// ============================================================================
-function F1BrandLogo() {
-  const [imgError, setImgError] = useState(false);
+const SPANISH_MONTHS = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
 
-  if (imgError) {
-    return (
-      <div className="h-10 px-2.5 rounded bg-white flex items-center justify-center border border-zinc-700">
-        <span className="font-black italic tracking-tighter text-[#E10600] text-lg leading-none">
-          F1
-        </span>
-      </div>
-    );
+const parseLocalDate = (iso) => {
+  if (!iso || typeof iso !== 'string') return null;
+  const parts = iso.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  return new Date(parts[0], parts[1] - 1, parts[2]);
+};
+
+const formatDaySpanish = (date) =>
+  `${date.getDate()} de ${SPANISH_MONTHS[date.getMonth()]}`;
+
+const getDatesInRange = (startIso, endIso) => {
+  const start = parseLocalDate(startIso);
+  const end = parseLocalDate(endIso || startIso);
+  if (!start || !end) return [];
+  const from = start <= end ? start : end;
+  const to = start <= end ? end : start;
+  const days = [];
+  const cursor = new Date(from);
+  while (cursor <= to && days.length < 14) {
+    days.push(formatDaySpanish(cursor));
+    cursor.setDate(cursor.getDate() + 1);
   }
+  return days;
+};
 
-  return (
-    <img
-      src="/f1-logo.jpg"
-      alt="F1UM CABA Logo"
-      onError={() => setImgError(true)}
-      className="h-10 w-auto max-w-[120px] object-contain rounded bg-white px-1.5 py-0.5 border border-zinc-700"
-    />
-  );
-}
-
-// ============================================================================
-// COMPONENTE PRINCIPAL
-// ============================================================================
-export default function App() {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('standings');
-  const [adminSubTab, setAdminSubTab] = useState('races');
-
-  // Auth
-  const [authMode, setAuthMode] = useState('login');
-  const [emailInput, setEmailInput] = useState('');
-  const [passwordInput, setPasswordInput] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [authError, setAuthError] = useState('');
-  const [authBusy, setAuthBusy] = useState(false);
-
-  // Firestore collections
-  const [races, setRaces] = useState([]);
-  const [picks, setPicks] = useState([]);
-  const [usersMeta, setUsersMeta] = useState([]);
-  const [preseasonPicks, setPreseasonPicks] = useState([]);
-  const [sprintTemplate, setSprintTemplate] = useState(DEFAULT_SPRINT_QUESTIONS);
-
-  // Selección activa de carrera
-  const [selectedRaceId, setSelectedRaceId] = useState('');
-  const [selectedRankingRaceId, setSelectedRankingRaceId] = useState('');
-  const [pickDraft, setPickDraft] = useState({});
-  const [sprintDraft, setSprintDraft] = useState({});
-  const [saveBanner, setSaveBanner] = useState('');
-
-  // Pretemporada draft
-  const [preseasonDraft, setPreseasonDraft] = useState({
-    championDriver: DRIVERS_2027[0],
-    championTeam: TEAMS_2027[0],
-    biggestSurprise: TEAMS_2027[4],
-  });
-  const [preseasonSavedMsg, setPreseasonSavedMsg] = useState('');
-
-  // Perfil draft
-  const [profileForm, setProfileForm] = useState({
-    nickname: '',
-    favoriteTeam: TEAMS_2027[0],
-    favoriteDriver: DRIVERS_2027[0],
-  });
-  const [profileSavedMsg, setProfileSavedMsg] = useState('');
-
-  // Admin: nueva carrera / edición de preguntas & puntos
-  const [newRaceForm, setNewRaceForm] = useState({
-    name: '',
-    circuit: '',
-    date: '2027-04-01',
-    flag: '🏁',
-    weekendLabel: '',
-    hasSprint: false,
-    locked: false,
-  });
-  const [editingRaceId, setEditingRaceId] = useState('');
-  const [resultsDraft, setResultsDraft] = useState({});
-  const [questionsDraft, setQuestionsDraft] = useState(DEFAULT_QUESTIONS);
-  const [adminToast, setAdminToast] = useState('');
-  const [expandedCalendarRaceId, setExpandedCalendarRaceId] = useState('');
-  const [scheduleEditorRaceId, setScheduleEditorRaceId] = useState('');
-  const [scheduleDraft, setScheduleDraft] = useState({
-    name: '',
-    circuit: '',
-    date: '',
-    flag: '🏁',
-    weekendLabel: '',
-    hasSprint: false,
-    sessions: [],
-  });
-
-  const isAdmin = useMemo(
-    () => Boolean(user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase())),
-    [user]
-  );
-
-  useEffect(() => {
-    document.title = 'F1UM CABA';
-  }, []);
-
-  // Persistencia y listener de sesión
-  useEffect(() => {
-    let unsubscribeAuth = () => {};
+const buildWeekendLabel = (startIso, endIso) => {
+  const start = parseLocalDate(startIso);
+  const end = parseLocalDate(endIso || startIso);
+  if (!start) return '';
+  if (!end || start.getTime() === end.getTime()) return formatDaySpanish(start);
+  const from = start <= end ? start : end;
+  const to = start <= end ? end : start;
+  if (from.getMonth() === to.getMonth()) {
+    return `${from.getDate()} al ${to.getDate()} de ${SPANISH_MONTHS[from.getMonth()]}`;
+  }
+  return `${formatDaySpanish(from)} al ${formatDaySpanish(to)}`;
+};
     let active = true;
 
     (async () => {
       try {
         await setPersistence(auth, browserLocalPersistence);
-      } catch (err) {
-        console.error('Error configurando persistencia auth:', err);
-      }
-
-      if (!active) return;
-      unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
-        if (!active) return;
-        setUser(currentUser);
-        setLoading(false);
-      });
+  const [scheduleDraft, setScheduleDraft] = useState({
+    name: '',
+    circuit: '',
+    date: '2027-03-14',
+    weekendStart: '2027-03-12',
+    weekendEnd: '2027-03-14',
+    flag: '🏁',
+    weekendLabel: '12 al 14 de marzo',
+    hasSprint: false,
+    sessions: applySessionTemplate(false),
+  });
     })();
 
     return () => {
@@ -510,12 +452,16 @@ export default function App() {
     if (!r) return;
     const hasSprint = Boolean(r.hasSprint);
     const existingSessions = Array.isArray(r.sessions) ? r.sessions : [];
+    const fallbackStart = r.weekendStart || r.date || '2027-03-12';
+    const fallbackEnd = r.weekendEnd || r.date || fallbackStart;
     setScheduleDraft({
       name: r.name || '',
       circuit: r.circuit || '',
-      date: r.date || '',
+      date: r.date || fallbackEnd,
+      weekendStart: fallbackStart,
+      weekendEnd: fallbackEnd,
       flag: normalizeCountryCode(r.flag) || r.flag || '🏁',
-      weekendLabel: r.weekendLabel || r.date || '',
+      weekendLabel: r.weekendLabel || buildWeekendLabel(fallbackStart, fallbackEnd),
       hasSprint,
       sessions: applySessionTemplate(hasSprint, existingSessions),
     });
@@ -528,14 +474,30 @@ export default function App() {
     if (r) {
       const hasSprint = Boolean(r.hasSprint);
       const existingSessions = Array.isArray(r.sessions) ? r.sessions : [];
+      const fallbackStart = r.weekendStart || r.date || '2027-03-12';
+      const fallbackEnd = r.weekendEnd || r.date || fallbackStart;
       setScheduleDraft({
         name: r.name || '',
         circuit: r.circuit || '',
-        date: r.date || '',
+        date: r.date || fallbackEnd,
+        weekendStart: fallbackStart,
+        weekendEnd: fallbackEnd,
         flag: normalizeCountryCode(r.flag) || r.flag || '🏁',
-        weekendLabel: r.weekendLabel || r.date || '',
+        weekendLabel: r.weekendLabel || buildWeekendLabel(fallbackStart, fallbackEnd),
         hasSprint,
         sessions: applySessionTemplate(hasSprint, existingSessions),
+      });
+    } else {
+      setScheduleDraft({
+        name: '',
+        circuit: '',
+        date: '2027-03-14',
+        weekendStart: '2027-03-12',
+        weekendEnd: '2027-03-14',
+        flag: '🏁',
+        weekendLabel: '12 al 14 de marzo',
+        hasSprint: false,
+        sessions: applySessionTemplate(false),
       });
     }
     const el = document.getElementById('admin-race-editor');
@@ -821,15 +783,22 @@ export default function App() {
       notifyAdmin('Ingresá el nombre del GP.');
       return;
     }
+    const computedLabel =
+      buildWeekendLabel(scheduleDraft.weekendStart, scheduleDraft.weekendEnd) ||
+      (scheduleDraft.weekendLabel || '').trim() ||
+      scheduleDraft.date ||
+      '';
     try {
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'races', scheduleEditorRaceId),
         {
           name: cleanName,
           circuit: (scheduleDraft.circuit || '').trim() || 'Circuito Oficial',
-          date: scheduleDraft.date || '',
+          date: scheduleDraft.date || scheduleDraft.weekendEnd || '',
+          weekendStart: scheduleDraft.weekendStart || '',
+          weekendEnd: scheduleDraft.weekendEnd || '',
           flag: scheduleDraft.flag || '🏁',
-          weekendLabel: (scheduleDraft.weekendLabel || '').trim() || scheduleDraft.date || '',
+          weekendLabel: computedLabel,
           hasSprint: Boolean(scheduleDraft.hasSprint),
           sessions: scheduleDraft.sessions || [],
         },
@@ -1659,9 +1628,11 @@ export default function App() {
                             setScheduleDraft({
                               name: '',
                               circuit: '',
-                              date: '2027-04-01',
+                              date: '2027-03-14',
+                              weekendStart: '2027-03-12',
+                              weekendEnd: '2027-03-14',
                               flag: '🏁',
-                              weekendLabel: '',
+                              weekendLabel: '12 al 14 de marzo',
                               hasSprint: false,
                               sessions: applySessionTemplate(false),
                             });
@@ -1724,17 +1695,56 @@ export default function App() {
                     </div>
                     <div>
                       <label className="block text-[11px] text-zinc-400 mb-1">
-                        Rango del fin de semana
+                        Rango del fin de semana (2027)
                       </label>
-                      <input
-                        type="text"
-                        value={scheduleDraft.weekendLabel}
-                        onChange={(e) =>
-                          setScheduleDraft({ ...scheduleDraft, weekendLabel: e.target.value })
-                        }
-                        placeholder="Ej: 12 al 14 de marzo"
-                        className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <input
+                          type="date"
+                          min="2027-01-01"
+                          max="2027-12-31"
+                          value={scheduleDraft.weekendStart || ''}
+                          onChange={(e) => {
+                            const start = e.target.value;
+                            const end =
+                              scheduleDraft.weekendEnd && scheduleDraft.weekendEnd >= start
+                                ? scheduleDraft.weekendEnd
+                                : start;
+                            setScheduleDraft((prev) => ({
+                              ...prev,
+                              weekendStart: start,
+                              weekendEnd: end,
+                              date: end || prev.date,
+                              weekendLabel: buildWeekendLabel(start, end),
+                            }));
+                          }}
+                          className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2 py-2 text-xs text-white"
+                          title="Desde"
+                        />
+                        <input
+                          type="date"
+                          min={scheduleDraft.weekendStart || '2027-01-01'}
+                          max="2027-12-31"
+                          value={scheduleDraft.weekendEnd || ''}
+                          onChange={(e) => {
+                            const end = e.target.value;
+                            const start = scheduleDraft.weekendStart || end;
+                            setScheduleDraft((prev) => ({
+                              ...prev,
+                              weekendStart: start,
+                              weekendEnd: end,
+                              date: end || prev.date,
+                              weekendLabel: buildWeekendLabel(start, end),
+                            }));
+                          }}
+                          className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2 py-2 text-xs text-white"
+                          title="Hasta"
+                        />
+                      </div>
+                      {scheduleDraft.weekendLabel && (
+                        <p className="text-[10px] text-amber-300 mt-1">
+                          {scheduleDraft.weekendLabel}
+                        </p>
+                      )}
                     </div>
                     <div className="flex items-end">
                       <label className="flex items-center gap-2 text-xs font-bold text-amber-300 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2.5 w-full cursor-pointer">
@@ -1939,25 +1949,25 @@ export default function App() {
                         />
                       ) : (
                         <select
-                          value={resultsDraft[q.id] ?? ''}
-                          onChange={(e) => setResultsDraft({ ...resultsDraft, [q.id]: e.target.value })}
-                          className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-sm text-white"
+                          value={s.day || ''}
+                          onChange={(e) => {
+                            const next = [...scheduleDraft.sessions];
+                            next[idx] = { ...next[idx], day: e.target.value };
+                            setScheduleDraft({ ...scheduleDraft, sessions: next });
+                          }}
+                          className="sm:col-span-4 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                         >
-                          <option value="">Sin definir</option>
-                          {(q.options || []).map((opt) => (
-                            <option key={opt} value={opt}>{opt}</option>
+                          <option value="">Elegir día...</option>
+                          {getDatesInRange(
+                            scheduleDraft.weekendStart,
+                            scheduleDraft.weekendEnd
+                          ).map((dayLabel) => (
+                            <option key={dayLabel} value={dayLabel}>
+                              {dayLabel}
+                            </option>
                           ))}
                         </select>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                <button
-                  onClick={handleSaveRaceConfigAndResults}
-                  className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
-                >
-                  Guardar Resultados y Puntajes
+                        <div className="sm:col-span-3 flex gap-1.5">
                 </button>
               </div>
             )}
