@@ -268,6 +268,10 @@ export default function App() {
     return Boolean(mail && ADMIN_EMAILS.includes(mail));
   }, [user]);
 
+  useEffect(() => {
+    document.title = 'F1UM CABA';
+  }, []);
+
   // --------------------------------------------------------------------------
   // AUTH CON PERSISTENCIA LOCAL
   // --------------------------------------------------------------------------
