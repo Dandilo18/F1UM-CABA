@@ -789,40 +789,51 @@ export default function App() {
   };
 
   const handleCreateRace = async (e) => {
-    e.preventDefault();
-    if (!isAdmin || !newRaceForm.name.trim()) return;
+    if (e?.preventDefault) e.preventDefault();
+    if (!isAdmin) return;
+
+    const cleanName = (scheduleDraft.name || '').trim();
+    if (!cleanName) {
+      notifyAdmin('Ingresá el nombre del GP antes de crearlo.');
+      return;
+    }
+
     const id = `gp-${Date.now()}`;
     const nextRound = races.length + 1;
+    const computedLabel =
+      buildWeekendLabel(scheduleDraft.weekendStart, scheduleDraft.weekendEnd) ||
+      (scheduleDraft.weekendLabel || '').trim() ||
+      scheduleDraft.date ||
+      '';
+    const hasSprint = Boolean(scheduleDraft.hasSprint);
+
     try {
       await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', id), {
         id,
         round: nextRound,
-        name: newRaceForm.name.trim(),
-        circuit: newRaceForm.circuit.trim() || 'Circuito Oficial',
-        date: newRaceForm.date,
-        flag: newRaceForm.flag.trim() || '🏁',
-        weekendLabel: newRaceForm.weekendLabel.trim() || newRaceForm.date,
-        hasSprint: newRaceForm.hasSprint,
-        locked: newRaceForm.locked,
-        sessions: [],
+        name: cleanName,
+        circuit: (scheduleDraft.circuit || '').trim() || 'Circuito Oficial',
+        date: scheduleDraft.date || scheduleDraft.weekendEnd || '',
+        weekendStart: scheduleDraft.weekendStart || '',
+        weekendEnd: scheduleDraft.weekendEnd || '',
+        flag: scheduleDraft.flag || '🏁',
+        weekendLabel: computedLabel,
+        hasSprint,
+        locked: false,
+        sessions: applySessionTemplate(hasSprint, scheduleDraft.sessions || []),
         questions: DEFAULT_QUESTIONS,
         results: {},
         sprintResults: {},
       });
-      setNewRaceForm({
-        name: '',
-        circuit: '',
-        date: '2027-04-01',
-        flag: '🏁',
-        weekendLabel: '',
-        hasSprint: false,
-        locked: false,
-      });
+
       setScheduleEditorRaceId(id);
-      notifyAdmin('Carrera creada. Ya podés cargar sus sesiones con día y horario.');
+      setSelectedRaceId(id);
+      setSelectedRankingRaceId(id);
+      setEditingRaceId(id);
+      notifyAdmin(`GP "${cleanName}" creado y guardado.`);
     } catch (err) {
-      console.error(err);
-      notifyAdmin('Error creando carrera.');
+      console.error('Error creando carrera:', err);
+      notifyAdmin('Error creando carrera en Firestore.');
     }
   };
 
@@ -1955,10 +1966,7 @@ export default function App() {
                         if (scheduleEditorRaceId) {
                           await handleSaveRaceSchedule();
                         } else {
-                          await handleCreateRace({
-                            preventDefault: () => {},
-                            ...e,
-                          });
+                          await handleCreateRace(e);
                         }
                       }}
                       className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center gap-1.5"
