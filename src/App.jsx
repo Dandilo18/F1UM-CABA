@@ -2391,35 +2391,13 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <h4 className="text-xs font-black uppercase text-zinc-400">
-                    Base heredada de Plantilla Carrera ({DEFAULT_QUESTIONS.length} preguntas)
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {DEFAULT_QUESTIONS.map((q, idx) => (
-                      <div
-                        key={q.id}
-                        className="bg-[#0b0b0d] border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-300 flex items-center justify-between gap-2"
-                      >
-                        <span className="truncate">
-                          <strong className="text-zinc-500 mr-1.5">{idx + 1}.</strong>
-                          {q.label}
-                        </span>
-                        <span className="text-[10px] font-bold text-zinc-400 shrink-0">
-                          {q.points} pts
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
                 <div className="space-y-3 pt-2 border-t border-zinc-800">
                   <div className="flex items-center gap-2">
                     <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
                       Sprint
                     </span>
                     <h4 className="text-xs font-black uppercase text-sky-300">
-                      Preguntas extra de la Carrera Sprint
+                      Preguntas de la Carrera Sprint
                     </h4>
                   </div>
 
