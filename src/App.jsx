@@ -298,8 +298,10 @@ export default function App() {
   const [expandedCalendarRaceId, setExpandedCalendarRaceId] = useState('');
   const [scheduleEditorRaceId, setScheduleEditorRaceId] = useState('');
   const [scheduleDraft, setScheduleDraft] = useState({
+    name: '',
+    circuit: '',
     date: '',
-    flag: 'BH',
+    flag: '🏁',
     weekendLabel: '',
     hasSprint: false,
     sessions: [],
@@ -482,6 +484,8 @@ export default function App() {
     const r = races.find((item) => item.id === scheduleEditorRaceId) || races[0];
     if (!r) return;
     setScheduleDraft({
+      name: r.name || '',
+      circuit: r.circuit || '',
       date: r.date || '',
       flag: normalizeCountryCode(r.flag) || r.flag || '🏁',
       weekendLabel: r.weekendLabel || r.date || '',
@@ -490,38 +494,23 @@ export default function App() {
     });
   }, [scheduleEditorRaceId, races]);
 
-  const calculateRaceScore = (race, answers = {}, sprintAnswers = {}) => {
-    if (!race || !race.results) return 0;
-    let total = 0;
-    const questions = Array.isArray(race.questions) ? race.questions : DEFAULT_QUESTIONS;
-
-    for (const q of questions) {
-      const userAns = answers[q.id];
-      const officialAns = race.results[q.id];
-      if (officialAns === undefined || officialAns === '' || userAns === undefined || userAns === '') {
-        continue;
-      }
-      if (q.type === 'approx') {
-        const diff = Math.abs(Number(userAns) - Number(officialAns));
-        if (diff === 0) total += Number(q.points || 0);
-        else if (diff === 1) total += Math.max(1, Math.round(Number(q.points || 0) * 0.6));
-        else if (diff === 2) total += Math.max(1, Math.round(Number(q.points || 0) * 0.3));
-      } else if (String(userAns).trim().toLowerCase() === String(officialAns).trim().toLowerCase()) {
-        total += Number(q.points || 0);
-      }
+  // Selecciona una carrera en el editor de sesiones y sincroniza su draft al instante
+  const handleSelectScheduleRace = (raceId) => {
+    setScheduleEditorRaceId(raceId);
+    const r = races.find((item) => item.id === raceId);
+    if (r) {
+      setScheduleDraft({
+        name: r.name || '',
+        circuit: r.circuit || '',
+        date: r.date || '',
+        flag: normalizeCountryCode(r.flag) || r.flag || '🏁',
+        weekendLabel: r.weekendLabel || r.date || '',
+        hasSprint: Boolean(r.hasSprint),
+        sessions: Array.isArray(r.sessions) ? r.sessions : [],
+      });
     }
-
-    if (race.hasSprint && race.sprintResults) {
-      for (const sq of sprintTemplate) {
-        const uAns = sprintAnswers[sq.id];
-        const oAns = race.sprintResults[sq.id];
-        if (oAns && uAns && String(uAns).trim().toLowerCase() === String(oAns).trim().toLowerCase()) {
-          total += Number(sq.points || 0);
-        }
-      }
-    }
-
-    return total;
+    const el = document.getElementById('admin-race-editor');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const standings = useMemo(() => {
@@ -798,19 +787,26 @@ export default function App() {
 
   const handleSaveRaceSchedule = async () => {
     if (!isAdmin || !scheduleEditorRaceId) return;
+    const cleanName = (scheduleDraft.name || '').trim();
+    if (!cleanName) {
+      notifyAdmin('Ingresá el nombre del GP.');
+      return;
+    }
     try {
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'races', scheduleEditorRaceId),
         {
+          name: cleanName,
+          circuit: (scheduleDraft.circuit || '').trim() || 'Circuito Oficial',
           date: scheduleDraft.date || '',
           flag: scheduleDraft.flag || '🏁',
-          weekendLabel: scheduleDraft.weekendLabel || '',
+          weekendLabel: (scheduleDraft.weekendLabel || '').trim() || scheduleDraft.date || '',
           hasSprint: Boolean(scheduleDraft.hasSprint),
           sessions: scheduleDraft.sessions || [],
         },
         { merge: true }
       );
-      notifyAdmin('Fecha, sesiones, horarios y formato Sprint guardados.');
+      notifyAdmin('Datos del GP, sesiones, horarios y formato Sprint guardados.');
     } catch (err) {
       console.error(err);
       notifyAdmin('Error guardando sesiones del GP.');
@@ -1599,41 +1595,80 @@ export default function App() {
 
             {adminSubTab === 'races' && (
               <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <button
-                    type="button"
-                    onClick={handleKeepOnlyBahrain}
-                    className="px-4 py-2 rounded-lg bg-red-950 hover:bg-red-900 border border-red-700 text-xs font-bold text-red-200"
-                  >
-                    Borrar carrera inicial de Bahréin en Firestore
-                  </button>
-                </div>
-
-                {/* EDITOR DE SESIONES, DÍA, HORARIO, FECHA Y SPRINT */}
-                <div className="bg-[#0b0b0d] border border-amber-500/40 rounded-xl p-4 space-y-4">
+                {/* EDITOR UNIFICADO DE GP, FECHA, BANDERA, SPRINT Y SESIONES */}
+                <div
+                  id="admin-race-editor"
+                  className="bg-[#0b0b0d] border border-amber-500/40 rounded-xl p-4 space-y-4"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h3 className="text-sm font-black uppercase text-amber-400">
-                        Sesiones y Horarios por GP (Solo Admin)
+                        GP, Sesiones y Horarios (Solo Admin)
                       </h3>
                       <p className="text-xs text-zinc-400">
-                        Elegí un GP, editá fecha, bandera, rango de días, Sprint y todas sus sesiones.
+                        Elegí un GP existente para editarlo o creá uno nuevo con sus sesiones.
                       </p>
                     </div>
-                    <select
-                      value={scheduleEditorRaceId}
-                      onChange={(e) => setScheduleEditorRaceId(e.target.value)}
-                      className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white min-w-[220px]"
-                    >
-                      {races.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          R{r.round} • {r.name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={scheduleEditorRaceId}
+                        onChange={(e) => handleSelectScheduleRace(e.target.value)}
+                        className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white min-w-[220px]"
+                      >
+                        <option value="">-- Nuevo GP --</option>
+                        {races.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            R{r.round} • {r.name}
+                          </option>
+                        ))}
+                      </select>
+                      {scheduleEditorRaceId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setScheduleEditorRaceId('');
+                            setScheduleDraft({
+                              name: '',
+                              circuit: '',
+                              date: '2027-04-01',
+                              flag: '🏁',
+                              weekendLabel: '',
+                              hasSprint: false,
+                              sessions: [],
+                            });
+                          }}
+                          className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-amber-300 flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Nuevo GP
+                        </button>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[11px] text-zinc-400 mb-1">Nombre GP</label>
+                      <input
+                        type="text"
+                        value={scheduleDraft.name}
+                        onChange={(e) => setScheduleDraft({ ...scheduleDraft, name: e.target.value })}
+                        placeholder="Ej: GP de Japón"
+                        className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-zinc-400 mb-1">Circuito</label>
+                      <input
+                        type="text"
+                        value={scheduleDraft.circuit}
+                        onChange={(e) =>
+                          setScheduleDraft({ ...scheduleDraft, circuit: e.target.value })
+                        }
+                        placeholder="Ej: Suzuka"
+                        className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                      />
+                    </div>
                     <div>
                       <label className="block text-[11px] text-zinc-400 mb-1">Fecha oficial</label>
                       <input
@@ -1760,54 +1795,23 @@ export default function App() {
 
                     <button
                       type="button"
-                      onClick={handleSaveRaceSchedule}
+                      onClick={async (e) => {
+                        if (scheduleEditorRaceId) {
+                          await handleSaveRaceSchedule();
+                        } else {
+                          await handleCreateRace({
+                            preventDefault: () => {},
+                            ...e,
+                          });
+                        }
+                      }}
                       className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center gap-1.5"
                     >
                       <Save className="w-3.5 h-3.5" />
-                      Guardar sesiones del GP
+                      {scheduleEditorRaceId ? 'Guardar cambios del GP' : 'Crear GP y guardar'}
                     </button>
                   </div>
                 </div>
-
-                {/* CREAR NUEVO GP */}
-                <form onSubmit={handleCreateRace} className="grid grid-cols-1 md:grid-cols-6 gap-3">
-                  <input
-                    type="text"
-                    required
-                    value={newRaceForm.name}
-                    onChange={(e) => setNewRaceForm({ ...newRaceForm, name: e.target.value })}
-                    placeholder="Nombre GP"
-                    className="md:col-span-2 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  />
-                  <input
-                    type="text"
-                    value={newRaceForm.circuit}
-                    onChange={(e) => setNewRaceForm({ ...newRaceForm, circuit: e.target.value })}
-                    placeholder="Circuito"
-                    className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  />
-                  <input
-                    type="date"
-                    value={newRaceForm.date}
-                    onChange={(e) => setNewRaceForm({ ...newRaceForm, date: e.target.value })}
-                    className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  />
-                  <label className="flex items-center gap-2 text-xs text-zinc-300 px-2">
-                    <input
-                      type="checkbox"
-                      checked={newRaceForm.hasSprint}
-                      onChange={(e) => setNewRaceForm({ ...newRaceForm, hasSprint: e.target.checked })}
-                    />
-                    Sprint
-                  </label>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-lg bg-amber-500 text-zinc-950 text-sm font-bold flex items-center justify-center gap-1.5"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Agregar
-                  </button>
-                </form>
 
                 {/* LISTA DE CARRERAS */}
                 <div className="space-y-2">
@@ -1828,7 +1832,7 @@ export default function App() {
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setScheduleEditorRaceId(r.id)}
+                          onClick={() => handleSelectScheduleRace(r.id)}
                           className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-amber-300 font-bold"
                         >
                           Editar sesiones
