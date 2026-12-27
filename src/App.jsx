@@ -5,7 +5,6 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  signInAnonymously,
   signOut,
   setPersistence,
   browserLocalPersistence,
@@ -207,12 +206,12 @@ function F1BrandLogo() {
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('standings'); // 'standings' | 'prode' | 'calendar' | 'profile' | 'admin'
-  const [adminSubTab, setAdminSubTab] = useState('races'); // 'races' | 'score' | 'sprint' | 'users'
+  const [activeTab, setActiveTab] = useState('standings');
+  const [adminSubTab, setAdminSubTab] = useState('races');
 
   // Auth Modal
   const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
+  const [authMode, setAuthMode] = useState('login');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -261,20 +260,19 @@ export default function App() {
   const [resultsDraft, setResultsDraft] = useState({});
   const [questionsDraft, setQuestionsDraft] = useState(DEFAULT_QUESTIONS);
   const [adminToast, setAdminToast] = useState('');
+  const [expandedCalendarRaceId, setExpandedCalendarRaceId] = useState('gp-04');
 
-  // Determinar si el usuario actual es Admin por correo
   const isAdmin = useMemo(() => {
     const mail = (user?.email || '').trim().toLowerCase();
     return Boolean(mail && ADMIN_EMAILS.includes(mail));
   }, [user]);
 
+  // Título de pestaña del navegador
   useEffect(() => {
     document.title = 'F1UM CABA';
   }, []);
 
-  // --------------------------------------------------------------------------
-  // AUTH CON PERSISTENCIA LOCAL
-  // --------------------------------------------------------------------------
+  // Auth con persistencia local
   useEffect(() => {
     let unsubscribeAuth = () => {};
 
@@ -294,9 +292,7 @@ export default function App() {
     return () => unsubscribeAuth();
   }, []);
 
-  // --------------------------------------------------------------------------
-  // SUSCRIPCIONES FIRESTORE
-  // --------------------------------------------------------------------------
+  // Suscripciones Firestore
   useEffect(() => {
     if (!user || user.isAnonymous) return;
 
@@ -380,7 +376,7 @@ export default function App() {
       unsubPreseason();
       unsubSprint();
     };
-  }, []);
+  }, [user]);
 
   // Sincronizar usuario en colección users
   useEffect(() => {
@@ -398,7 +394,6 @@ export default function App() {
     ).catch((err) => console.error('Error sincronizando usuario:', err));
   }, [user]);
 
-  // Cargar perfil propio
   const currentUserMeta = useMemo(
     () => usersMeta.find((u) => u.id === user?.uid) || null,
     [usersMeta, user]
@@ -413,7 +408,6 @@ export default function App() {
     });
   }, [currentUserMeta, user]);
 
-  // Cargar prode propio de la carrera seleccionada
   const selectedRace = useMemo(
     () => races.find((r) => r.id === selectedRaceId) || races[0] || null,
     [races, selectedRaceId]
@@ -428,7 +422,6 @@ export default function App() {
     setSprintDraft(existing?.sprintAnswers || {});
   }, [selectedRace, picks, user]);
 
-  // Cargar pretemporada propia
   useEffect(() => {
     if (!user) return;
     const mine = preseasonPicks.find((p) => p.userId === user.uid);
@@ -441,7 +434,6 @@ export default function App() {
     }
   }, [preseasonPicks, user]);
 
-  // Sincronizar editor admin de carrera
   useEffect(() => {
     const r = races.find((item) => item.id === editingRaceId) || races[0];
     if (!r) return;
@@ -451,9 +443,7 @@ export default function App() {
     );
   }, [editingRaceId, races]);
 
-  // --------------------------------------------------------------------------
-  // CÁLCULO DE PUNTOS
-  // --------------------------------------------------------------------------
+  // Cálculo de puntos
   const calculateRaceScore = (race, answers = {}, sprintAnswers = {}) => {
     if (!race) return 0;
     let total = 0;
@@ -519,7 +509,6 @@ export default function App() {
     return Array.from(map.values()).sort((a, b) => b.points - a.points);
   }, [picks, races, usersMeta, sprintTemplate]);
 
-  // Ranking individual de la carrera seleccionada (pasadas o actuales)
   const raceStandings = useMemo(() => {
     const race = races.find((r) => r.id === selectedRankingRaceId) || races[0] || null;
     if (!race) return [];
@@ -544,9 +533,7 @@ export default function App() {
     [races, selectedRankingRaceId]
   );
 
-  // --------------------------------------------------------------------------
-  // ACCIONES AUTH
-  // --------------------------------------------------------------------------
+  // Acciones Auth
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
@@ -576,9 +563,7 @@ export default function App() {
     }
   };
 
-  // --------------------------------------------------------------------------
-  // ACCIONES JUGADOR
-  // --------------------------------------------------------------------------
+  // Acciones Jugador
   const handleSavePick = async (e) => {
     e.preventDefault();
     if (!user || user.isAnonymous) {
@@ -666,9 +651,7 @@ export default function App() {
     }
   };
 
-  // --------------------------------------------------------------------------
-  // ACCIONES ADMIN
-  // --------------------------------------------------------------------------
+  // Acciones Admin
   const notifyAdmin = (msg) => {
     setAdminToast(msg);
     setTimeout(() => setAdminToast(''), 3500);
@@ -775,9 +758,6 @@ export default function App() {
     }
   };
 
-  // --------------------------------------------------------------------------
-  // PANTALLA DE CARGA
-  // --------------------------------------------------------------------------
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0b0b0d] text-white flex items-center justify-center">
@@ -791,9 +771,6 @@ export default function App() {
     );
   }
 
-  // --------------------------------------------------------------------------
-  // PANTALLA PREVIA DE INGRESO / REGISTRO (SI NO HAY SESIÓN INICIADA)
-  // --------------------------------------------------------------------------
   if (!user || user.isAnonymous) {
     return (
       <div className="min-h-screen bg-[#0b0b0d] text-zinc-100 flex items-center justify-center p-4">
@@ -845,7 +822,6 @@ export default function App() {
                 required
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
-                placeholder=""
                 className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
               />
             </div>
@@ -895,12 +871,8 @@ export default function App() {
     );
   }
 
-  // --------------------------------------------------------------------------
-  // RENDER PRINCIPAL
-  // --------------------------------------------------------------------------
   return (
     <div className="min-h-screen bg-[#0b0b0d] text-zinc-100 flex flex-col">
-      {/* HEADER HUD ROJO F1 CLÁSICO */}
       <header className="sticky top-0 z-30 bg-[#0b0b0d]/95 backdrop-blur border-b-2 border-[#E10600]">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -1010,7 +982,6 @@ export default function App() {
         </div>
       </header>
 
-      {/* CONTENIDO */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
         {/* ================= MIS PRODES ================= */}
         {activeTab === 'prode' && (
@@ -1050,11 +1021,11 @@ export default function App() {
                     </p>
                   </div>
                   {selectedRace.locked ? (
-                    <span className="px-2.5 py-1 rounded bg-red-950 text-red-300 border border-red-700 text-xs font-bold">
+                    <span className="text-xs font-bold px-2.5 py-1 rounded bg-red-950 border border-red-700 text-red-300">
                       Bloqueada
                     </span>
                   ) : (
-                    <span className="px-2.5 py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 text-xs font-bold">
+                    <span className="text-xs font-bold px-2.5 py-1 rounded bg-emerald-950 border border-emerald-700 text-emerald-300">
                       Abierta
                     </span>
                   )}
@@ -1167,7 +1138,7 @@ export default function App() {
               </form>
             )}
 
-            {/* PRODES DE PRETEMPORADA (TABLA SEPARADA) */}
+            {/* PRODES DE PRETEMPORADA */}
             <section className="bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-4">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-[#E10600]" />
@@ -1278,7 +1249,6 @@ export default function App() {
         {/* ================= POSICIONES ================= */}
         {activeTab === 'standings' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* TABLA GENERAL FIJA A LA IZQUIERDA */}
             <section className="lg:col-span-5 lg:sticky lg:top-24 bg-[#141418] border border-zinc-800 border-l-4 border-l-[#E10600] rounded-xl p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -1334,7 +1304,6 @@ export default function App() {
               </div>
             </section>
 
-            {/* RANKING POR CARRERA / PRODE A LA DERECHA */}
             <section className="lg:col-span-7 bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
                 <div>
@@ -1358,10 +1327,8 @@ export default function App() {
                 </select>
               </div>
 
-              {/* PODIO VISUAL (2DO - 1RO - 3RO) */}
               {raceStandings.length > 0 && (
                 <div className="grid grid-cols-3 gap-2.5 sm:gap-4 items-end pt-2 pb-1">
-                  {/* 2DO LUGAR - PLATA */}
                   <div className="order-1 bg-gradient-to-b from-zinc-300/20 to-[#0b0b0d] border border-zinc-300/60 rounded-xl p-3 text-center h-32 sm:h-36 flex flex-col justify-between">
                     <span className="text-[10px] font-black uppercase tracking-wider text-zinc-200">
                       2° Plata
@@ -1380,7 +1347,6 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* 1ER LUGAR - ORO */}
                   <div className="order-2 bg-gradient-to-b from-amber-400/25 to-[#0b0b0d] border-2 border-amber-400 rounded-xl p-3.5 text-center h-40 sm:h-44 flex flex-col justify-between shadow-lg shadow-amber-500/10">
                     <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
                       1° Oro
@@ -1399,7 +1365,6 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* 3ER LUGAR - BRONCE */}
                   <div className="order-3 bg-gradient-to-b from-amber-700/25 to-[#0b0b0d] border border-amber-700/70 rounded-xl p-3 text-center h-28 sm:h-32 flex flex-col justify-between">
                     <span className="text-[10px] font-black uppercase tracking-wider text-amber-500">
                       3° Bronce
@@ -1420,7 +1385,6 @@ export default function App() {
                 </div>
               )}
 
-              {/* DETALLE COMPLETO DE LA CARRERA */}
               <div className="overflow-x-auto">
                 <div className="text-xs text-zinc-400 mb-2">
                   {activeRankingRace
@@ -1464,35 +1428,102 @@ export default function App() {
         {/* ================= CALENDARIO 2027 ================= */}
         {activeTab === 'calendar' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {races.map((r) => (
-              <div
-                key={r.id}
-                className="bg-[#141418] border border-zinc-800 hover:border-[#E10600]/70 rounded-xl p-4 flex flex-col justify-between gap-3 transition"
-              >
-                <div>
-                  <div className="flex items-center justify-between text-xs mb-1">
-                    <span className="font-black text-[#E10600] uppercase">Ronda {r.round}</span>
-                    <span className="text-zinc-400">{r.date}</span>
+            {races.map((r) => {
+              const isExpanded = expandedCalendarRaceId === r.id;
+              const isBahrain = r.id === 'gp-04' || /bahr[eé]in/i.test(r.name || '');
+              const flagEmoji = isBahrain ? '🇧🇭' : '🏁';
+              const weekendLabel = isBahrain ? '12 al 14 de marzo' : r.date;
+              const sessions = Array.isArray(r.sessions)
+                ? r.sessions
+                : isBahrain
+                ? [
+                    { name: 'Práctica 1', day: '12 de marzo', time: '8:30' },
+                    { name: 'Sprint Qualy', day: '12 de marzo', time: '12:30' },
+                    { name: 'Sprint', day: '13 de marzo', time: '9:00' },
+                    { name: 'Qualy', day: '13 de marzo', time: '13:00' },
+                    { name: 'Carrera', day: '14 de marzo', time: '12:00' },
+                  ]
+                : [];
+
+              return (
+                <div
+                  key={r.id}
+                  className="bg-[#141418] border border-zinc-800 hover:border-[#E10600]/70 rounded-xl p-4 flex flex-col justify-between gap-3 transition"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="text-2xl leading-none shrink-0 select-none"
+                          aria-hidden="true"
+                        >
+                          {flagEmoji}
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block font-black text-[10px] text-[#E10600] uppercase">
+                            Ronda {r.round}
+                          </span>
+                          <h3 className="text-base font-black text-white truncate">{r.name}</h3>
+                        </div>
+                      </div>
+                      <span className="text-xs font-semibold text-zinc-300 bg-[#0b0b0d] border border-zinc-800 px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0">
+                        {weekendLabel}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-zinc-400">{r.circuit}</p>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedCalendarRaceId(isExpanded ? '' : r.id)
+                      }
+                      className="w-full text-left text-xs font-bold text-zinc-200 bg-[#0b0b0d] hover:bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 flex items-center justify-between transition"
+                    >
+                      <span>{isExpanded ? 'Ocultar sesiones' : 'Ver sesiones y horarios'}</span>
+                      <span>{isExpanded ? '−' : '+'}</span>
+                    </button>
+
+                    {isExpanded && (
+                      <div className="bg-[#0b0b0d] border border-zinc-800 rounded-lg p-3 space-y-1.5 text-xs">
+                        {sessions.length > 0 ? (
+                          sessions.map((s, idx) => (
+                            <div
+                              key={`${r.id}-s-${idx}`}
+                              className="flex items-center justify-between gap-2 border-b border-zinc-800/70 last:border-b-0 pb-1.5 last:pb-0"
+                            >
+                              <span className="font-semibold text-white">{s.name}</span>
+                              <span className="text-zinc-400 whitespace-nowrap">
+                                {s.day} • {s.time}
+                              </span>
+                            </div>
+                          ))
+                        ) : (
+                          <p className="text-zinc-500">
+                            Todavía no cargaste las sesiones de este GP.
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <h3 className="text-base font-black text-white">{r.name}</h3>
-                  <p className="text-xs text-zinc-400">{r.circuit}</p>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
+                    <span className="text-[11px] font-semibold text-zinc-300">
+                      {r.hasSprint ? 'Sprint Weekend' : 'Formato Clásico'}
+                    </span>
+                    <button
+                      onClick={() => {
+                        setSelectedRaceId(r.id);
+                        setActiveTab('prode');
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold"
+                    >
+                      Cargar Prode
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
-                  <span className="text-[11px] font-semibold text-zinc-300">
-                    {r.hasSprint ? 'Sprint Weekend' : 'Formato Clásico'}
-                  </span>
-                  <button
-                    onClick={() => {
-                      setSelectedRaceId(r.id);
-                      setActiveTab('prode');
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold"
-                  >
-                    Cargar Prode
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -1813,7 +1844,6 @@ export default function App() {
         )}
       </main>
 
-      {/* MODAL LOGIN / REGISTRO */}
       {authModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <div className="w-full max-w-md bg-[#141418] border border-zinc-700 border-t-4 border-t-[#E10600] rounded-xl p-5 space-y-4">
@@ -1858,7 +1888,6 @@ export default function App() {
                   required
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder=""
                   className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                 />
               </div>
