@@ -1124,9 +1124,22 @@ export default function App() {
 
         {activeTab === 'prode' && activeFormRace && (
           <form onSubmit={handleSubmitProde} className="max-w-2xl mx-auto bg-[#15181e] border border-zinc-800 rounded-2xl p-6 space-y-5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-xl font-black uppercase italic">{activeFormRace.name}</h2>
-              <StatusBadge status={activeFormRace.status} />
+              <div className="flex items-center gap-2">
+                <select
+                  value={selectedRaceIdForForm}
+                  onChange={(e) => setSelectedRaceIdForForm(e.target.value)}
+                  className="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white"
+                >
+                  {races.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} ({r.status})
+                    </option>
+                  ))}
+                </select>
+                <StatusBadge status={activeFormRace.status} />
+              </div>
             </div>
             {!isRegisteredUser && (
               <input
@@ -1141,26 +1154,36 @@ export default function App() {
               <div key={q.id} className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
                 <p className="font-bold text-sm">#{idx + 1} {q.text}</p>
                 {q.type === 'multiple' ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {(q.options || []).map((opt) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        onClick={() => setFormAnswers((prev) => ({ ...prev, [q.id]: opt }))}
-                        className={`p-2 rounded-lg border text-xs text-left flex items-center justify-between ${
-                          formAnswers[q.id] === opt ? 'border-[#e10600] bg-[#e10600]/20 text-white' : 'border-zinc-700 text-zinc-300'
-                        }`}
-                      >
-                        <span>{opt}</span>
-                        {formAnswers[q.id] === opt && <Check className="w-3.5 h-3.5 text-[#e10600]" />}
-                      </button>
-                    ))}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(q.options || []).map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setFormAnswers((prev) => ({ ...prev, [q.id]: opt }))}
+                          className={`p-2 rounded-lg border text-xs text-left flex items-center justify-between ${
+                            formAnswers[q.id] === opt ? 'border-[#e10600] bg-[#e10600]/20 text-white' : 'border-zinc-700 text-zinc-300'
+                          }`}
+                        >
+                          <span>{opt}</span>
+                          {formAnswers[q.id] === opt && <Check className="w-3.5 h-3.5 text-[#e10600]" />}
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="text"
+                      value={formAnswers[q.id] || ''}
+                      onChange={(e) => setFormAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                      placeholder="O escribí tu propia respuesta..."
+                      className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    />
                   </div>
                 ) : (
                   <input
                     type="text"
                     value={formAnswers[q.id] || ''}
                     onChange={(e) => setFormAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                    placeholder="Escribí tu aproximación..."
                     className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                   />
                 )}
@@ -1283,7 +1306,7 @@ export default function App() {
                 {(activeAdminRace.questions || []).map((q) => (
                   <div key={q.id} className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-semibold">{q.text}</span>
-                    {q.type === 'multiple' && (
+                    {q.type === 'multiple' ? (
                       <select
                         value={q.correctAnswer || ''}
                         onChange={(e) => handleSetCorrectAnswer(activeAdminRace, q.id, e.target.value)}
@@ -1294,6 +1317,14 @@ export default function App() {
                           <option key={opt} value={opt}>{opt}</option>
                         ))}
                       </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={q.correctAnswer || ''}
+                        onChange={(e) => handleSetCorrectAnswer(activeAdminRace, q.id, e.target.value)}
+                        placeholder="Respuesta oficial (ej: 16)"
+                        className="bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white w-48"
+                      />
                     )}
                   </div>
                 ))}
