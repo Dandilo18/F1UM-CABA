@@ -1300,6 +1300,114 @@ export default function App() {
     });
     showToast(`Estado cambiado a ${newStatus}`);
   };
+
+  const handleSetCorrectAnswer = async (race, qId, answer) => {
+    try {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
+        ...race,
+        questions: (race.questions || []).map((q) =>
+          q.id === qId ? { ...q, correctAnswer: answer } : q
+        ),
+      });
+      showToast('Respuesta oficial actualizada');
+    } catch (err) {
+      console.error('Error guardando respuesta oficial:', err);
+      showToast('No se pudo guardar la respuesta oficial', 'error');
+    }
+  };
+
+  const handleAddFixedQuestion = async () => {
+    if (!newFixedDraft.text.trim()) return;
+    const opts =
+      newFixedDraft.type === 'multiple'
+        ? newFixedDraft.optionsText.split(',').map((s) => s.trim()).filter(Boolean)
+        : [];
+    const updated = [
+      ...fixedTemplate,
+      {
+        id: `fixed-custom-${Date.now()}`,
+        text: newFixedDraft.text.trim(),
+        type: newFixedDraft.type,
+        points: Number(newFixedDraft.points) || 1,
+        options: opts,
+        isFixed: true,
+      },
+    ];
+    setSavingTemplate(true);
+    try {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'fixedQuestions'), {
+        lineups: teamLineups,
+        questions: updated,
+        sprintQuestions: sprintTemplate,
+        updatedAt: Date.now(),
+      });
+      setFixedTemplate(updated);
+      setNewFixedDraft({ text: '', type: 'multiple', points: 3, optionsText: '' });
+      showToast('Pregunta fija agregada');
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
+  const handleDeleteFixedQuestion = async (fixedId) => {
+    const updated = fixedTemplate.filter((q) => q.id !== fixedId);
+    setSavingTemplate(true);
+    try {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'fixedQuestions'), {
+        lineups: teamLineups,
+        questions: updated,
+        sprintQuestions: sprintTemplate,
+        updatedAt: Date.now(),
+      });
+      setFixedTemplate(updated);
+      showToast('Pregunta fija quitada');
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      const email = authForm.email.trim();
+      const password = authForm.password;
+      if (authMode === 'register') {
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        const cleanName = authForm.name.trim() || email.split('@')[0];
+        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'profiles', cred.user.uid), {
+          id: cred.user.uid,
+          email,
+          name: cleanName,
+          favoriteTeam: authForm.favoriteTeam || 'Ferrari',
+          favoriteDriver: authForm.favoriteDriver || 'Franco Colapinto',
+          photoURL: '',
+          updatedAt: Date.now(),
+        });
+        setParticipantName(cleanName);
+        showToast('Cuenta creada e iniciaste sesión');
+      } else {
+        await signInWithEmailAndPassword(auth, email, password);
+        showToast('Sesión iniciada');
+      }
+      setShowAuthModal(false);
+      setAuthForm((prev) => ({ ...prev, password: '' }));
+    } catch (err) {
+      console.error('Error de autenticación:', err);
+      const code = err?.code || '';
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        setAuthError('Email o contraseña incorrectos.');
+      } else if (code === 'auth/email-already-in-use') {
+        setAuthError('Ese email ya está registrado. Probá iniciar sesión.');
+      } else {
+        setAuthError(err?.message || 'No se pudo completar la autenticación.');
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const handleAddSprintQuestion = async () => {
     if (!newSprintDraft.text.trim()) return;
     const opts =
