@@ -268,16 +268,6 @@ const DEFAULT_QUESTIONS = [
   { id: 'poleman_wins', label: '¿El poleman ganara la carrera?', type: 'choice', points: 1, options: ['Sí', 'No'], isFixed: true },
 ];
 
-const DEFAULT_QUESTIONS = [
-  { id: 'pole', label: 'Pole Position', type: 'driver', points: 5, options: DRIVERS_2027 },
-  { id: 'p1', label: 'Ganador (P1)', type: 'driver', points: 10, options: DRIVERS_2027 },
-  { id: 'p2', label: 'Segundo (P2)', type: 'driver', points: 7, options: DRIVERS_2027 },
-  { id: 'p3', label: 'Tercero (P3)', type: 'driver', points: 5, options: DRIVERS_2027 },
-  { id: 'fastest_lap', label: 'Vuelta Rápida', type: 'driver', points: 3, options: DRIVERS_2027 },
-  { id: 'safety_car', label: '¿Habrá Safety Car?', type: 'choice', points: 4, options: ['Sí', 'No'] },
-  { id: 'dnf_count', label: 'Cantidad de abandonos (aproximación)', type: 'approx', points: 6, options: [] },
-];
-
 const DEFAULT_SPRINT_QUESTIONS = [
   { id: 'sprint_pole', label: '¿Quién obtendrá la pole position de la Carrera Sprint?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
   { id: 'sprint_winner', label: '¿Quién ganara la Carrera Sprint?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
