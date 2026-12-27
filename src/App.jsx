@@ -429,7 +429,7 @@ export default function App() {
         const list = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }))
           .filter((r) => r.id !== 'gp-01');
-        list.sort((a, b) => (a.round || 99) - (b.round || 99));
+        list.sort((a, b) => (Number(a.round) || 99) - (Number(b.round) || 99));
         setRaces(list);
         if (list.length === 0) {
           setSelectedRaceId('');
@@ -799,7 +799,11 @@ export default function App() {
     }
 
     const id = `gp-${Date.now()}`;
-    const nextRound = races.length + 1;
+    const maxRound = races.reduce(
+      (max, r) => Math.max(max, Number(r.round) || 0),
+      0
+    );
+    const nextRound = Math.max(maxRound + 1, races.length + 1, 1);
     const computedLabel =
       buildWeekendLabel(scheduleDraft.weekendStart, scheduleDraft.weekendEnd) ||
       (scheduleDraft.weekendLabel || '').trim() ||
@@ -1540,7 +1544,7 @@ export default function App() {
                         <CountryFlag codeOrEmoji={flagValue} className="w-8 h-5" />
                         <div className="min-w-0">
                           <span className="block font-black text-[10px] text-[#E10600] uppercase">
-                            Ronda {r.round}
+                            Ronda {Number(r.round) || 1}
                           </span>
                           <h3 className="text-base font-black text-white truncate">{r.name}</h3>
                         </div>
@@ -1989,7 +1993,7 @@ export default function App() {
                           <span className="inline-flex items-center align-middle mr-1.5">
                             <CountryFlag codeOrEmoji={r.flag || '🏁'} className="w-5 h-3.5" />
                           </span>
-                          R{r.round} • {r.name}
+                          R{Number(r.round) || 1} • {r.name}
                         </span>
                         <span className="text-zinc-400 ml-2">{r.weekendLabel || r.date}</span>
                       </div>
