@@ -1,12 +1,11 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { initializeApp } from 'firebase/app';
+import React, { useEffect, useMemo, useState } from 'react';
+import { initializeApp, getApps } from 'firebase/app';
 import {
   getAuth,
-  signInAnonymously,
-  signInWithCustomToken,
   onAuthStateChanged,
-  createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signInAnonymously,
   signOut,
   setPersistence,
   browserLocalPersistence,
@@ -16,154 +15,187 @@ import {
   collection,
   doc,
   setDoc,
+  updateDoc,
   deleteDoc,
   onSnapshot,
-  updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import {
   Trophy,
-  Flag,
   Calendar,
-  Settings,
-  Plus,
-  Trash2,
-  CheckCircle2,
+  Flag,
   Users,
-  Sparkles,
-  LogOut,
-  LogIn,
-  ShieldCheck,
-  AlertCircle,
-  ChevronRight,
-  Award,
-  Layers,
+  Settings,
   Eye,
   EyeOff,
-  Edit3,
+  LogOut,
+  LogIn,
+  Plus,
+  Trash2,
   Save,
-  Link2,
+  CheckCircle2,
+  AlertCircle,
+  Zap,
+  Sparkles,
 } from 'lucide-react';
 
 // ============================================================================
-// CONFIGURACIÓN DE FIREBASE (Variables de entorno / Fallback seguro)
+// CONFIGURACIÓN DE ADMINISTRADORES (F1UM CABA)
 // ============================================================================
-const firebaseConfig = (() => {
-  try {
-    if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-      return JSON.parse(__firebase_config);
+const ADMIN_EMAILS = ['daniloydante11@gmail.com'];
+
+// ============================================================================
+// INICIALIZACIÓN DE FIREBASE (CON FALLBACK SEGURO)
+// ============================================================================
+function resolveFirebaseConfig() {
+  if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+    try {
+      return typeof __firebase_config === 'string'
+        ? JSON.parse(__firebase_config)
+        : __firebase_config;
+    } catch (e) {
+      console.error('Error parseando __firebase_config:', e);
     }
-  } catch (e) {
-    console.warn('No se pudo parsear __firebase_config:', e);
   }
-  return {
-    apiKey: import.meta?.env?.VITE_FIREBASE_API_KEY || 'AIzaSyCJniw54nJYfN1cihR8sbPtzsOJumFZfVI',
-    authDomain: import.meta?.env?.VITE_FIREBASE_AUTH_DOMAIN || 'f1um-caba.firebaseapp.com',
-    projectId: import.meta?.env?.VITE_FIREBASE_PROJECT_ID || 'f1um-caba',
-    storageBucket: import.meta?.env?.VITE_FIREBASE_STORAGE_BUCKET || 'f1um-caba.firebasestorage.app',
-    messagingSenderId: import.meta?.env?.VITE_FIREBASE_MESSAGING_SENDER_ID || '493262365071',
-    appId: import.meta?.env?.VITE_FIREBASE_APP_ID || '1:493262365071:web:57045c92c61e57c9d3ebfa',
-    measurementId: import.meta?.env?.VITE_FIREBASE_MEASUREMENT_ID || 'G-GDWNWT5J6Q',
+
+  const envConfig = {
+    apiKey: import.meta.env?.VITE_FIREBASE_API_KEY,
+    authDomain: import.meta.env?.VITE_FIREBASE_AUTH_DOMAIN,
+    projectId: import.meta.env?.VITE_FIREBASE_PROJECT_ID,
+    storageBucket: import.meta.env?.VITE_FIREBASE_STORAGE_BUCKET,
+    messagingSenderId: import.meta.env?.VITE_FIREBASE_MESSAGING_SENDER_ID,
+    appId: import.meta.env?.VITE_FIREBASE_APP_ID,
   };
-})();
 
-const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'prode-f1-default';
+  if (envConfig.apiKey && envConfig.projectId) {
+    return envConfig;
+  }
 
-const app = initializeApp(firebaseConfig);
+  return {
+    apiKey: 'demo-key',
+    authDomain: 'demo.firebaseapp.com',
+    projectId: 'demo-project',
+    storageBucket: 'demo.appspot.com',
+    messagingSenderId: '000000000000',
+    appId: '1:000000000000:web:demo',
+  };
+}
+
+const firebaseConfig = resolveFirebaseConfig();
+const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
+const appId =
+  typeof __app_id !== 'undefined' && __app_id
+    ? __app_id
+    : import.meta.env?.VITE_APP_ID || 'f1um-caba-2027';
 
 // ============================================================================
-// CONSTANTES Y DATOS BASE
+// DATOS BASE 2027
 // ============================================================================
-const ADMIN_EMAILS = ['admin@f1prode.com']; // Agregá tu correo de admin si querés acceso automático
+const TEAMS_2027 = [
+  'Red Bull Racing',
+  'Ferrari',
+  'Mercedes',
+  'McLaren',
+  'Aston Martin',
+  'Alpine',
+  'Williams',
+  'Racing Bulls',
+  'Sauber / Audi',
+  'Haas',
+  'Cadillac',
+];
 
 const DRIVERS_2027 = [
-  'Max Verstappen', 'Lando Norris', 'Charles Leclerc', 'Lewis Hamilton',
-  'Oscar Piastri', 'George Russell', 'Carlos Sainz', 'Fernando Alonso',
-  'Kimi Antonelli', 'Alex Albon', 'Pierre Gasly', 'Esteban Ocon',
-  'Oliver Bearman', 'Liam Lawson', 'Isack Hadjar', 'Gabriel Bortoleto',
-  'Franco Colapinto', 'Nico Hülkenberg', 'Lance Stroll', 'Yuki Tsunoda',
-  'Valtteri Bottas', 'Sergio Pérez',
+  'Max Verstappen',
+  'Charles Leclerc',
+  'Lewis Hamilton',
+  'Lando Norris',
+  'Oscar Piastri',
+  'George Russell',
+  'Kimi Antonelli',
+  'Fernando Alonso',
+  'Lance Stroll',
+  'Pierre Gasly',
+  'Carlos Sainz',
+  'Alex Albon',
+  'Isack Hadjar',
+  'Liam Lawson',
+  'Nico Hulkenberg',
+  'Gabriel Bortoleto',
+  'Esteban Ocon',
+  'Oliver Bearman',
+  'Sergio Perez',
+  'Valtteri Bottas',
 ];
 
-const TEAMS_2027 = [
-  'Red Bull Racing', 'Ferrari', 'McLaren', 'Mercedes',
-  'Aston Martin', 'Alpine', 'Williams', 'Racing Bulls',
-  'Haas F1 Team', 'Audi', 'Cadillac',
-];
-
-const NUMBERS_1_TO_22 = Array.from({ length: 22 }, (_, i) => String(i + 1));
-
-// Calendario 2027 con horarios estimados adaptados a Argentina (ART, UTC-3)
 const CALENDAR_2027 = [
-  { id: '2027-aus', round: 1, name: 'GP de Australia', circuit: 'Albert Park, Melbourne', flag: '🇦🇺', dates: '5 - 7 Mar 2027', isSprint: false, sessions: { quali: 'Sáb 02:00 ART', sprint: null, race: 'Dom 01:00 ART' } },
-  { id: '2027-chn', round: 2, name: 'GP de China', circuit: 'Shanghai International Circuit', flag: '🇨🇳', dates: '12 - 14 Mar 2027', isSprint: true, sessions: { quali: 'Vie 04:00 ART', sprint: 'Sáb 00:00 ART', race: 'Dom 04:00 ART' } },
-  { id: '2027-jpn', round: 3, name: 'GP de Japón', circuit: 'Suzuka Circuit', flag: '🇯🇵', dates: '26 - 28 Mar 2027', isSprint: false, sessions: { quali: 'Sáb 03:00 ART', sprint: null, race: 'Dom 02:00 ART' } },
-  { id: '2027-bhr', round: 4, name: 'GP de Bahréin', circuit: 'Bahrain International Circuit', flag: '🇧🇭', dates: '9 - 11 Abr 2027', isSprint: false, sessions: { quali: 'Sáb 13:00 ART', sprint: null, race: 'Dom 12:00 ART' } },
-  { id: '2027-sau', round: 5, name: 'GP de Arabia Saudita', circuit: 'Jeddah Corniche Circuit', flag: '🇸🇦', dates: '16 - 18 Abr 2027', isSprint: false, sessions: { quali: 'Sáb 14:00 ART', sprint: null, race: 'Dom 14:00 ART' } },
-  { id: '2027-mia', round: 6, name: 'GP de Miami', circuit: 'Miami International Autodrome', flag: '🇺🇸', dates: '30 Abr - 2 May 2027', isSprint: true, sessions: { quali: 'Vie 17:30 ART', sprint: 'Sáb 13:00 ART', race: 'Dom 17:00 ART' } },
-  { id: '2027-can', round: 7, name: 'GP de Canadá', circuit: 'Circuit Gilles Villeneuve', flag: '🇨🇦', dates: '21 - 23 May 2027', isSprint: false, sessions: { quali: 'Sáb 17:00 ART', sprint: null, race: 'Dom 15:00 ART' } },
-  { id: '2027-mon', round: 8, name: 'GP de Mónaco', circuit: 'Circuit de Monaco', flag: '🇲🇨', dates: '4 - 6 Jun 2027', isSprint: false, sessions: { quali: 'Sáb 11:00 ART', sprint: null, race: 'Dom 10:00 ART' } },
-  { id: '2027-esp', round: 9, name: 'GP de España', circuit: 'Circuit de Barcelona-Catalunya', flag: '🇪🇸', dates: '18 - 20 Jun 2027', isSprint: false, sessions: { quali: 'Sáb 11:00 ART', sprint: null, race: 'Dom 10:00 ART' } },
-  { id: '2027-aut', round: 10, name: 'GP de Austria', circuit: 'Red Bull Ring', flag: '🇦🇹', dates: '2 - 4 Jul 2027', isSprint: true, sessions: { quali: 'Vie 11:30 ART', sprint: 'Sáb 07:00 ART', race: 'Dom 10:00 ART' } },
-  { id: '2027-gbr', round: 11, name: 'GP de Gran Bretaña', circuit: 'Silverstone Circuit', flag: '🇬🇧', dates: '16 - 18 Jul 2027', isSprint: false, sessions: { quali: 'Sáb 11:00 ART', sprint: null, race: 'Dom 11:00 ART' } },
-  { id: '2027-bel', round: 12, name: 'GP de Bélgica', circuit: 'Circuit de Spa-Francorchamps', flag: '🇧🇪', dates: '30 Jul - 1 Ago 2027', isSprint: false, sessions: { quali: 'Sáb 11:00 ART', sprint: null, race: 'Dom 10:00 ART' } },
-  { id: '2027-hun', round: 13, name: 'GP de Hungría', circuit: 'Hungaroring', flag: '🇭🇺', dates: '13 - 15 Ago 2027', isSprint: false, sessions: { quali: 'Sáb 11:00 ART', sprint: null, race: 'Dom 10:00 ART' } },
-  { id: '2027-ned', round: 14, name: 'GP de Países Bajos', circuit: 'Circuit Zandvoort', flag: '🇳🇱', dates: '27 - 29 Ago 2027', isSprint: true, sessions: { quali: 'Vie 11:30 ART', sprint: 'Sáb 07:00 ART', race: 'Dom 10:00 ART' } },
-  { id: '2027-ita', round: 15, name: 'GP de Italia', circuit: 'Autodromo Nazionale Monza', flag: '🇮🇹', dates: '10 - 12 Sep 2027', isSprint: false, sessions: { quali: 'Sáb 11:00 ART', sprint: null, race: 'Dom 10:00 ART' } },
-  { id: '2027-mad', round: 16, name: 'GP de Madrid', circuit: 'IFEMA Madrid Circuit', flag: '🇪🇸', dates: '24 - 26 Sep 2027', isSprint: false, sessions: { quali: 'Sáb 11:00 ART', sprint: null, race: 'Dom 10:00 ART' } },
-  { id: '2027-aze', round: 17, name: 'GP de Azerbaiyán', circuit: 'Baku City Circuit', flag: '🇦🇿', dates: '8 - 10 Oct 2027', isSprint: false, sessions: { quali: 'Sáb 09:00 ART', sprint: null, race: 'Dom 08:00 ART' } },
-  { id: '2027-sin', round: 18, name: 'GP de Singapur', circuit: 'Marina Bay Street Circuit', flag: '🇸🇬', dates: '22 - 24 Oct 2027', isSprint: true, sessions: { quali: 'Vie 10:00 ART', sprint: 'Sáb 06:00 ART', race: 'Dom 09:00 ART' } },
-  { id: '2027-usa', round: 19, name: 'GP de Estados Unidos', circuit: 'Circuit of the Americas', flag: '🇺🇸', dates: '5 - 7 Nov 2027', isSprint: false, sessions: { quali: 'Sáb 19:00 ART', sprint: null, race: 'Dom 17:00 ART' } },
-  { id: '2027-mex', round: 20, name: 'GP de México', circuit: 'Autódromo Hermanos Rodríguez', flag: '🇲🇽', dates: '12 - 14 Nov 2027', isSprint: false, sessions: { quali: 'Sáb 19:00 ART', sprint: null, race: 'Dom 17:00 ART' } },
-  { id: '2027-bra', round: 21, name: 'GP de Brasil', circuit: 'Interlagos, São Paulo', flag: '🇧🇷', dates: '26 - 28 Nov 2027', isSprint: true, sessions: { quali: 'Vie 15:30 ART', sprint: 'Sáb 11:00 ART', race: 'Dom 14:00 ART' } },
-  { id: '2027-lvg', round: 22, name: 'GP de Las Vegas', circuit: 'Las Vegas Strip Circuit', flag: '🇺🇸', dates: '3 - 5 Dic 2027', isSprint: false, sessions: { quali: 'Sáb 05:00 ART', sprint: null, race: 'Dom 01:00 ART' } },
-  { id: '2027-qat', round: 23, name: 'GP de Qatar', circuit: 'Lusail International Circuit', flag: '🇶🇦', dates: '10 - 12 Dic 2027', isSprint: false, sessions: { quali: 'Sáb 14:00 ART', sprint: null, race: 'Dom 13:00 ART' } },
-  { id: '2027-abu', round: 24, name: 'GP de Abu Dabi', circuit: 'Yas Marina Circuit', flag: '🇦🇪', dates: '17 - 19 Dic 2027', isSprint: false, sessions: { quali: 'Sáb 11:00 ART', sprint: null, race: 'Dom 10:00 ART' } },
+  { id: 'gp-01', round: 1, name: 'GP de Australia', circuit: 'Albert Park, Melbourne', date: '2027-03-07', hasSprint: false },
+  { id: 'gp-02', round: 2, name: 'GP de China', circuit: 'Shanghai International', date: '2027-03-14', hasSprint: true },
+  { id: 'gp-03', round: 3, name: 'GP de Japón', circuit: 'Suzuka', date: '2027-03-28', hasSprint: false },
+  { id: 'gp-04', round: 4, name: 'GP de Bahréin', circuit: 'Sakhir', date: '2027-04-11', hasSprint: false },
+  { id: 'gp-05', round: 5, name: 'GP de Arabia Saudita', circuit: 'Jeddah', date: '2027-04-18', hasSprint: false },
+  { id: 'gp-06', round: 6, name: 'GP de Miami', circuit: 'Miami Autodrome', date: '2027-05-02', hasSprint: true },
+  { id: 'gp-07', round: 7, name: 'GP de Canadá', circuit: 'Montreal', date: '2027-05-23', hasSprint: true },
+  { id: 'gp-08', round: 8, name: 'GP de Mónaco', circuit: 'Montecarlo', date: '2027-06-06', hasSprint: false },
+  { id: 'gp-09', round: 9, name: 'GP de España', circuit: 'Barcelona-Cataluña', date: '2027-06-20', hasSprint: false },
+  { id: 'gp-10', round: 10, name: 'GP de Austria', circuit: 'Red Bull Ring', date: '2027-07-04', hasSprint: false },
+  { id: 'gp-11', round: 11, name: 'GP de Gran Bretaña', circuit: 'Silverstone', date: '2027-07-18', hasSprint: true },
+  { id: 'gp-12', round: 12, name: 'GP de Bélgica', circuit: 'Spa-Francorchamps', date: '2027-08-01', hasSprint: false },
+  { id: 'gp-13', round: 13, name: 'GP de Hungría', circuit: 'Hungaroring', date: '2027-08-22', hasSprint: false },
+  { id: 'gp-14', round: 14, name: 'GP de Países Bajos', circuit: 'Zandvoort', date: '2027-08-29', hasSprint: true },
+  { id: 'gp-15', round: 15, name: 'GP de Italia', circuit: 'Monza', date: '2027-09-12', hasSprint: false },
+  { id: 'gp-16', round: 16, name: 'GP de Madrid', circuit: 'IFEMA Madrid', date: '2027-09-19', hasSprint: false },
+  { id: 'gp-17', round: 17, name: 'GP de Azerbaiyán', circuit: 'Bakú', date: '2027-10-03', hasSprint: false },
+  { id: 'gp-18', round: 18, name: 'GP de Singapur', circuit: 'Marina Bay', date: '2027-10-10', hasSprint: true },
+  { id: 'gp-19', round: 19, name: 'GP de Estados Unidos', circuit: 'Austin (COTA)', date: '2027-10-24', hasSprint: false },
+  { id: 'gp-20', round: 20, name: 'GP de México', circuit: 'Hermanos Rodríguez', date: '2027-10-31', hasSprint: false },
+  { id: 'gp-21', round: 21, name: 'GP de Brasil', circuit: 'Interlagos', date: '2027-11-14', hasSprint: false },
+  { id: 'gp-22', round: 22, name: 'GP de Las Vegas', circuit: 'Las Vegas Strip', date: '2027-11-20', hasSprint: false },
+  { id: 'gp-23', round: 23, name: 'GP de Qatar', circuit: 'Lusail', date: '2027-11-28', hasSprint: false },
+  { id: 'gp-24', round: 24, name: 'GP de Abu Dabi', circuit: 'Yas Marina', date: '2027-12-05', hasSprint: false },
 ];
 
-// Preguntas base de carrera (sin "(Aproximación 1 al 22)" en los textos)
-const DEFAULT_BASE_QUESTIONS = [
-  { id: 'pole', label: 'Pole Position', type: 'multiple', points: 10, isApprox: false, options: DRIVERS_2027 },
-  { id: 'winner', label: 'Ganador de la Carrera', type: 'multiple', points: 25, isApprox: false, options: DRIVERS_2027 },
-  { id: 'podium2', label: '2° Puesto', type: 'multiple', points: 15, isApprox: false, options: DRIVERS_2027 },
-  { id: 'podium3', label: '3° Puesto', type: 'multiple', points: 15, isApprox: false, options: DRIVERS_2027 },
-  { id: 'fastestLap', label: 'Vuelta Rápida', type: 'multiple', points: 8, isApprox: false, options: DRIVERS_2027 },
-  { id: 'dnfCount', label: '¿Cuántos abandonos habrá?', type: 'aproximacion', points: 10, isApprox: true, options: NUMBERS_1_TO_22 },
-  { id: 'lappedCount', label: '¿Cuántos pilotos quedarán doblados?', type: 'aproximacion', points: 10, isApprox: true, options: NUMBERS_1_TO_22 },
+const DEFAULT_QUESTIONS = [
+  { id: 'pole', label: 'Pole Position', type: 'driver', points: 5, options: DRIVERS_2027 },
+  { id: 'p1', label: 'Ganador (P1)', type: 'driver', points: 10, options: DRIVERS_2027 },
+  { id: 'p2', label: 'Segundo (P2)', type: 'driver', points: 7, options: DRIVERS_2027 },
+  { id: 'p3', label: 'Tercero (P3)', type: 'driver', points: 5, options: DRIVERS_2027 },
+  { id: 'fastest_lap', label: 'Vuelta Rápida', type: 'driver', points: 3, options: DRIVERS_2027 },
+  { id: 'safety_car', label: '¿Habrá Safety Car?', type: 'choice', points: 4, options: ['Sí', 'No'] },
+  { id: 'dnf_count', label: 'Cantidad de abandonos (aproximación)', type: 'approx', points: 6, options: [] },
 ];
 
-// Sin datos semilla para que nunca reaparezcan Australia, China ni Fran
-const SEED_RACES = [];
-const SEED_PREDICTIONS = [];
+const DEFAULT_SPRINT_QUESTIONS = [
+  { id: 'sprint_pole', label: 'Sprint Pole / P1', type: 'driver', points: 4, options: DRIVERS_2027 },
+  { id: 'sprint_p2', label: 'Sprint P2', type: 'driver', points: 3, options: DRIVERS_2027 },
+  { id: 'sprint_p3', label: 'Sprint P3', type: 'driver', points: 2, options: DRIVERS_2027 },
+];
 
 // ============================================================================
-// COMPONENTE DEL LOGO REAL (con fallback al SVG si aún no subiste /f1-logo.jpg)
+// LOGO OFICIAL DEL REPO (/f1-logo.jpg) CON FALLBACK
 // ============================================================================
 function F1BrandLogo() {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [imgError, setImgError] = useState(false);
 
-  if (!imgFailed) {
+  if (imgError) {
     return (
-      <div className="h-11 sm:h-12 px-2.5 py-1 rounded-xl bg-white flex items-center justify-center shadow-md border border-zinc-200 shrink-0">
-        <img
-          src="/f1-logo.jpg"
-          alt="Formula 1"
-          onError={() => setImgFailed(true)}
-          className="h-full w-auto object-contain"
-        />
+      <div className="h-10 px-2.5 rounded bg-white flex items-center justify-center border border-zinc-700">
+        <span className="font-black italic tracking-tighter text-[#E10600] text-lg leading-none">
+          F1
+        </span>
       </div>
     );
   }
 
   return (
-    <div className="h-11 sm:h-12 px-3 py-1.5 rounded-xl bg-white flex items-center gap-2 shadow-md border border-zinc-200 shrink-0">
-      <svg viewBox="0 0 120 40" className="h-7 w-auto" aria-label="F1 Logo">
-        <path d="M4 32 L34 8 L108 8 L99 16 L40 16 L34 21 L88 21 L80 28 L29 28 L24 32 Z" fill="#e11d48" />
-        <path d="M104 8 L116 8 L96 32 L84 32 Z" fill="#18181b" />
-      </svg>
-      <span className="text-zinc-900 font-black tracking-tight text-sm">Formula 1</span>
-    </div>
+    <img
+      src="/f1-logo.jpg"
+      alt="F1UM CABA Logo"
+      onError={() => setImgError(true)}
+      className="h-10 w-auto max-w-[120px] object-contain rounded bg-white px-1.5 py-0.5 border border-zinc-700"
+    />
   );
 }
 
@@ -173,246 +205,323 @@ function F1BrandLogo() {
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('prode'); // 'prode' | 'standings' | 'calendar' | 'admin'
+  const [activeTab, setActiveTab] = useState('prode'); // 'prode' | 'standings' | 'calendar' | 'profile' | 'admin'
   const [adminSubTab, setAdminSubTab] = useState('races'); // 'races' | 'score' | 'sprint' | 'users'
 
-  const [races, setRaces] = useState([]);
-  const [predictions, setPredictions] = useState([]);
-  const [usersMeta, setUsersMeta] = useState([]);
-  const [sprintTemplate, setSprintTemplate] = useState([]);
-
-  // Estado de autenticación
+  // Auth Modal
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
-  const [authForm, setAuthForm] = useState({ email: '', password: '', nickname: '' });
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
 
-  // Estado de "Mis Prodes"
-  const [selectedRaceIdForForm, setSelectedRaceIdForForm] = useState('');
-  const [answers, setAnswers] = useState({});
-  const [customInputs, setCustomInputs] = useState({});
-  const [submitMessage, setSubmitMessage] = useState('');
+  // Firestore collections
+  const [races, setRaces] = useState([]);
+  const [picks, setPicks] = useState([]);
+  const [usersMeta, setUsersMeta] = useState([]);
+  const [preseasonPicks, setPreseasonPicks] = useState([]);
+  const [sprintTemplate, setSprintTemplate] = useState(DEFAULT_SPRINT_QUESTIONS);
 
-  // Estado de Tablas de Posiciones
-  const [standingsMode, setStandingsMode] = useState('championship'); // 'championship' | 'preseason'
+  // Selección activa de carrera
+  const [selectedRaceId, setSelectedRaceId] = useState('gp-01');
+  const [pickDraft, setPickDraft] = useState({});
+  const [sprintDraft, setSprintDraft] = useState({});
+  const [saveBanner, setSaveBanner] = useState('');
 
-  // Estado de Admin - Crear / Editar GP
-  const [newRace, setNewRace] = useState({
+  // Pretemporada draft
+  const [preseasonDraft, setPreseasonDraft] = useState({
+    championDriver: DRIVERS_2027[0],
+    championTeam: TEAMS_2027[0],
+    biggestSurprise: TEAMS_2027[4],
+  });
+  const [preseasonSavedMsg, setPreseasonSavedMsg] = useState('');
+
+  // Perfil draft
+  const [profileForm, setProfileForm] = useState({
+    nickname: '',
+    favoriteTeam: TEAMS_2027[0],
+    favoriteDriver: DRIVERS_2027[0],
+  });
+  const [profileSavedMsg, setProfileSavedMsg] = useState('');
+
+  // Admin: nueva carrera / edición de preguntas & puntos
+  const [newRaceForm, setNewRaceForm] = useState({
     name: '',
     circuit: '',
-    flag: '🏁',
-    date: '',
-    status: 'Abierto',
-    isSprint: false,
-    isPreseason: false,
-    calendarId: '',
-    sessions: null,
+    date: '2027-04-01',
+    hasSprint: false,
+    locked: false,
   });
-  const [editingRaceId, setEditingRaceId] = useState(null);
-  const [newQuestion, setNewQuestion] = useState({
-    label: '',
-    type: 'multiple',
-    points: 10,
-    isApprox: false,
-    optionsText: DRIVERS_2027.join(', '),
-  });
-  const [selectedRaceForScoring, setSelectedRaceForScoring] = useState('');
-  const [adminMessage, setAdminMessage] = useState('');
+  const [editingRaceId, setEditingRaceId] = useState('gp-01');
+  const [resultsDraft, setResultsDraft] = useState({});
+  const [questionsDraft, setQuestionsDraft] = useState(DEFAULT_QUESTIONS);
+  const [adminToast, setAdminToast] = useState('');
 
-  // Estado de Admin - Plantilla Sprint fija editable
-  const [newSprintQuestion, setNewSprintQuestion] = useState({
-    label: '',
-    type: 'multiple',
-    points: 8,
-    isApprox: false,
-    optionsText: DRIVERS_2027.join(', '),
-  });
+  // Determinar si el usuario actual es Admin por correo
+  const isAdmin = useMemo(() => {
+    const mail = (user?.email || '').trim().toLowerCase();
+    return Boolean(mail && ADMIN_EMAILS.includes(mail));
+  }, [user]);
 
-  // ==========================================================================
-  // EFECTOS: AUTH PERSISTENTE Y LISTENERS DE FIRESTORE
-  // ==========================================================================
+  // --------------------------------------------------------------------------
+  // AUTH CON PERSISTENCIA LOCAL
+  // --------------------------------------------------------------------------
   useEffect(() => {
-    const initAuth = async () => {
+    let unsubscribeAuth = () => {};
+
+    (async () => {
       try {
         await setPersistence(auth, browserLocalPersistence);
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else if (!auth.currentUser) {
-          await signInAnonymously(auth);
+      } catch (e) {
+        console.warn('Persistencia local no disponible:', e);
+      }
+
+      unsubscribeAuth = onAuthStateChanged(auth, async (currentUser) => {
+        if (currentUser) {
+          setUser(currentUser);
+          setLoading(false);
+        } else {
+          try {
+            const cred = await signInAnonymously(auth);
+            setUser(cred.user);
+          } catch (err) {
+            console.error('Error en signInAnonymously:', err);
+            setUser(null);
+          } finally {
+            setLoading(false);
+          }
         }
-      } catch (err) {
-        console.error('Error al inicializar autenticación:', err);
-        setLoading(false);
-      }
-    };
-    initAuth();
+      });
+    })();
 
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      if (currentUser && !currentUser.isAnonymous) {
-        const userRef = doc(db, 'artifacts', appId, 'public', 'data', 'users', currentUser.uid);
-        setDoc(
-          userRef,
-          {
-            uid: currentUser.uid,
-            email: currentUser.email || '',
-            nickname: currentUser.displayName || currentUser.email?.split('@')[0] || 'Jugador',
-            updatedAt: Date.now(),
-          },
-          { merge: true }
-        ).catch((e) => console.error('Error guardando perfil:', e));
-      }
-    });
-
-    return () => unsubscribe();
+    return () => unsubscribeAuth();
   }, []);
 
+  // --------------------------------------------------------------------------
+  // SUSCRIPCIONES FIRESTORE
+  // --------------------------------------------------------------------------
   useEffect(() => {
     const racesRef = collection(db, 'artifacts', appId, 'public', 'data', 'races');
-    const predsRef = collection(db, 'artifacts', appId, 'public', 'data', 'predictions');
+    const picksRef = collection(db, 'artifacts', appId, 'public', 'data', 'picks');
     const usersRef = collection(db, 'artifacts', appId, 'public', 'data', 'users');
-    const sprintTplRef = doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprintTemplate');
+    const preseasonRef = collection(db, 'artifacts', appId, 'public', 'data', 'preseason');
+    const configRef = doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprint');
 
     const unsubRaces = onSnapshot(
       racesRef,
       (snap) => {
         const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-        setRaces(list);
-        setLoading(false);
+        if (list.length === 0) {
+          const seeded = CALENDAR_2027.map((r) => ({
+            ...r,
+            locked: false,
+            questions: DEFAULT_QUESTIONS,
+            results: {},
+            sprintResults: {},
+          }));
+          setRaces(seeded);
+        } else {
+          list.sort((a, b) => (a.round || 99) - (b.round || 99));
+          setRaces(list);
+        }
       },
-      (err) => {
-        console.error('Error leyendo carreras:', err);
-        setLoading(false);
-      }
+      (err) => console.error('Error leyendo races:', err)
     );
 
-    const unsubPreds = onSnapshot(
-      predsRef,
-      (snap) => {
-        setPredictions(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      },
-      (err) => console.error('Error leyendo pronósticos:', err)
+    const unsubPicks = onSnapshot(
+      picksRef,
+      (snap) => setPicks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Error leyendo picks:', err)
     );
 
     const unsubUsers = onSnapshot(
       usersRef,
-      (snap) => {
-        setUsersMeta(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-      },
-      (err) => console.error('Error leyendo usuarios:', err)
+      (snap) => setUsersMeta(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Error leyendo users:', err)
     );
 
-    const unsubTpl = onSnapshot(
-      sprintTplRef,
+    const unsubPreseason = onSnapshot(
+      preseasonRef,
+      (snap) => setPreseasonPicks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Error leyendo preseason:', err)
+    );
+
+    const unsubSprint = onSnapshot(
+      configRef,
       (snap) => {
         if (snap.exists() && Array.isArray(snap.data().questions)) {
           setSprintTemplate(snap.data().questions);
-        } else {
-          setSprintTemplate([]);
         }
       },
-      (err) => console.error('Error leyendo plantilla sprint:', err)
+      (err) => console.error('Error leyendo sprint config:', err)
     );
 
     return () => {
       unsubRaces();
-      unsubPreds();
+      unsubPicks();
       unsubUsers();
-      unsubTpl();
+      unsubPreseason();
+      unsubSprint();
     };
   }, []);
 
-  // Sincronizar carrera seleccionada en Mis Prodes y Admin Scoring
+  // Sincronizar usuario en colección users
   useEffect(() => {
-    if (!selectedRaceIdForForm && races.length > 0) {
-      const openRace = races.find((r) => r.status === 'Abierto') || races[0];
-      setSelectedRaceIdForForm(openRace.id);
-    }
-    if (!selectedRaceForScoring && races.length > 0) {
-      setSelectedRaceForScoring(races[0].id);
-    }
-  }, [races, selectedRaceIdForForm, selectedRaceForScoring]);
+    if (!user || user.isAnonymous) return;
+    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid);
+    setDoc(
+      ref,
+      {
+        uid: user.uid,
+        email: (user.email || '').toLowerCase(),
+        role: ADMIN_EMAILS.includes((user.email || '').toLowerCase()) ? 'admin' : 'user',
+        lastSeen: Date.now(),
+      },
+      { merge: true }
+    ).catch((err) => console.error('Error sincronizando usuario:', err));
+  }, [user]);
 
-  // Cargar pronóstico previo del usuario para la carrera seleccionada
+  // Cargar perfil propio
+  const currentUserMeta = useMemo(
+    () => usersMeta.find((u) => u.id === user?.uid) || null,
+    [usersMeta, user]
+  );
+
   useEffect(() => {
-    if (!user || !selectedRaceIdForForm) return;
-    const existing = predictions.find(
-      (p) => p.raceId === selectedRaceIdForForm && p.userId === user.uid
+    if (!user || user.isAnonymous) return;
+    setProfileForm({
+      nickname: currentUserMeta?.nickname || user.email?.split('@')[0] || '',
+      favoriteTeam: currentUserMeta?.favoriteTeam || TEAMS_2027[0],
+      favoriteDriver: currentUserMeta?.favoriteDriver || DRIVERS_2027[0],
+    });
+  }, [currentUserMeta, user]);
+
+  // Cargar prode propio de la carrera seleccionada
+  const selectedRace = useMemo(
+    () => races.find((r) => r.id === selectedRaceId) || races[0] || null,
+    [races, selectedRaceId]
+  );
+
+  useEffect(() => {
+    if (!selectedRace || !user) return;
+    const existing = picks.find(
+      (p) => p.raceId === selectedRace.id && p.userId === user.uid
     );
-    if (existing?.answers) {
-      setAnswers(existing.answers);
-    } else {
-      setAnswers({});
+    setPickDraft(existing?.answers || {});
+    setSprintDraft(existing?.sprintAnswers || {});
+  }, [selectedRace, picks, user]);
+
+  // Cargar pretemporada propia
+  useEffect(() => {
+    if (!user) return;
+    const mine = preseasonPicks.find((p) => p.userId === user.uid);
+    if (mine) {
+      setPreseasonDraft({
+        championDriver: mine.championDriver || DRIVERS_2027[0],
+        championTeam: mine.championTeam || TEAMS_2027[0],
+        biggestSurprise: mine.biggestSurprise || TEAMS_2027[4],
+      });
     }
-  }, [user, selectedRaceIdForForm, predictions]);
+  }, [preseasonPicks, user]);
 
-  // ==========================================================================
-  // PERMISOS Y IDENTIDAD DEL USUARIO
-  // ==========================================================================
-  const currentUserMeta = useMemo(() => {
-    if (!user) return null;
-    return usersMeta.find((u) => u.id === user.uid) || null;
-  }, [user, usersMeta]);
-
-  const isAdmin = useMemo(() => {
-    if (!user || user.isAnonymous) return false;
-    const email = (user.email || '').toLowerCase();
-    return ADMIN_EMAILS.includes(email) || currentUserMeta?.role === 'admin';
-  }, [user, currentUserMeta]);
-
-  const playerDisplayName = useMemo(() => {
-    if (!user || user.isAnonymous) return 'Invitado';
-    return (
-      currentUserMeta?.nickname ||
-      user.displayName ||
-      (user.email ? user.email.split('@')[0] : 'Jugador')
+  // Sincronizar editor admin de carrera
+  useEffect(() => {
+    const r = races.find((item) => item.id === editingRaceId) || races[0];
+    if (!r) return;
+    setResultsDraft(r.results || {});
+    setQuestionsDraft(
+      Array.isArray(r.questions) && r.questions.length ? r.questions : DEFAULT_QUESTIONS
     );
-  }, [user, currentUserMeta]);
+  }, [editingRaceId, races]);
 
-  // ==========================================================================
-  // HANDLERS DE AUTENTICACIÓN
-  // ==========================================================================
+  // --------------------------------------------------------------------------
+  // CÁLCULO DE PUNTOS
+  // --------------------------------------------------------------------------
+  const calculateRaceScore = (race, answers = {}, sprintAnswers = {}) => {
+    if (!race) return 0;
+    let total = 0;
+    const questions = race.questions || DEFAULT_QUESTIONS;
+    const results = race.results || {};
+
+    for (const q of questions) {
+      const userAns = answers[q.id];
+      const officialAns = results[q.id];
+      if (officialAns === undefined || officialAns === '' || userAns === undefined || userAns === '') {
+        continue;
+      }
+
+      if (q.type === 'approx') {
+        const diff = Math.abs(Number(userAns) - Number(officialAns));
+        if (diff === 0) total += Number(q.points || 0);
+        else if (diff === 1) total += Math.max(1, Math.round(Number(q.points || 0) * 0.6));
+        else if (diff === 2) total += Math.max(1, Math.round(Number(q.points || 0) * 0.3));
+      } else if (String(userAns).trim().toLowerCase() === String(officialAns).trim().toLowerCase()) {
+        total += Number(q.points || 0);
+      }
+    }
+
+    if (race.hasSprint && race.sprintResults) {
+      for (const sq of sprintTemplate) {
+        const uAns = sprintAnswers[sq.id];
+        const oAns = race.sprintResults[sq.id];
+        if (oAns && uAns && String(uAns).trim().toLowerCase() === String(oAns).trim().toLowerCase()) {
+          total += Number(sq.points || 0);
+        }
+      }
+    }
+
+    return total;
+  };
+
+  const standings = useMemo(() => {
+    const map = new Map();
+
+    const ensureEntry = (uid, fallbackEmail = '') => {
+      if (!map.has(uid)) {
+        const meta = usersMeta.find((u) => u.id === uid);
+        map.set(uid, {
+          userId: uid,
+          nickname: meta?.nickname || fallbackEmail?.split('@')[0] || `Jugador ${uid.slice(0, 5)}`,
+          favoriteTeam: meta?.favoriteTeam || '-',
+          favoriteDriver: meta?.favoriteDriver || '-',
+          points: 0,
+          picksCount: 0,
+        });
+      }
+      return map.get(uid);
+    };
+
+    for (const p of picks) {
+      const race = races.find((r) => r.id === p.raceId);
+      if (!race) continue;
+      const entry = ensureEntry(p.userId, p.email);
+      entry.points += calculateRaceScore(race, p.answers, p.sprintAnswers);
+      entry.picksCount += 1;
+    }
+
+    return Array.from(map.values()).sort((a, b) => b.points - a.points);
+  }, [picks, races, usersMeta, sprintTemplate]);
+
+  // --------------------------------------------------------------------------
+  // ACCIONES AUTH
+  // --------------------------------------------------------------------------
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
     setAuthBusy(true);
     try {
-      const email = authForm.email.trim();
-      const password = authForm.password;
-      if (authMode === 'register') {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
-        const nick = authForm.nickname.trim() || email.split('@')[0];
-        await setDoc(
-          doc(db, 'artifacts', appId, 'public', 'data', 'users', cred.user.uid),
-          {
-            uid: cred.user.uid,
-            email,
-            nickname: nick,
-            role: ADMIN_EMAILS.includes(email.toLowerCase()) ? 'admin' : 'user',
-            createdAt: Date.now(),
-          },
-          { merge: true }
-        );
+      const cleanEmail = emailInput.trim().toLowerCase();
+      if (authMode === 'login') {
+        await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
       } else {
-        await signInWithEmailAndPassword(auth, email, password);
+        await createUserWithEmailAndPassword(auth, cleanEmail, passwordInput);
       }
       setAuthModalOpen(false);
-      setAuthForm({ email: '', password: '', nickname: '' });
+      setPasswordInput('');
     } catch (err) {
-      console.error('Error de autenticación:', err);
-      const code = err?.code || '';
-      if (code === 'auth/email-already-in-use') {
-        setAuthError('Ese correo ya está registrado. Cambiá a "Ingresar".');
-      } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
-        setAuthError('Correo o contraseña incorrectos.');
-      } else if (code === 'auth/weak-password') {
-        setAuthError('La contraseña debe tener al menos 6 caracteres.');
-      } else {
-        setAuthError(err?.message || 'No se pudo completar el inicio de sesión.');
-      }
+      setAuthError(err?.message || 'Error de autenticación.');
     } finally {
       setAuthBusy(false);
     }
@@ -421,482 +530,303 @@ export default function App() {
   const handleLogout = async () => {
     try {
       await signOut(auth);
-      await signInAnonymously(auth);
+      setActiveTab('prode');
     } catch (err) {
-      console.error('Error al cerrar sesión:', err);
+      console.error('Error cerrando sesión:', err);
     }
   };
 
-  // ==========================================================================
-  // HANDLERS DE PRODE (PARTICIPAR)
-  // ==========================================================================
-  const selectedRace = useMemo(
-    () => races.find((r) => r.id === selectedRaceIdForForm) || null,
-    [races, selectedRaceIdForForm]
-  );
-
-  const handleSelectAnswer = (questionId, value) => {
-    setAnswers((prev) => ({ ...prev, [questionId]: value }));
-  };
-
-  const handleSubmitPrediction = async (e) => {
+  // --------------------------------------------------------------------------
+  // ACCIONES JUGADOR
+  // --------------------------------------------------------------------------
+  const handleSavePick = async (e) => {
     e.preventDefault();
-    setSubmitMessage('');
     if (!user || user.isAnonymous) {
+      setAuthMode('login');
       setAuthModalOpen(true);
-      setSubmitMessage('Iniciá sesión con tu cuenta para guardar tu prode.');
       return;
     }
     if (!selectedRace) return;
-    if (selectedRace.status !== 'Abierto') {
-      setSubmitMessage('Este GP no está abierto para pronósticos.');
+    if (selectedRace.locked) {
+      setSaveBanner('Esta carrera está bloqueada por administración.');
       return;
     }
 
     try {
-      const predId = `${selectedRace.id}__${user.uid}`;
-      const existing = predictions.find((p) => p.id === predId);
+      const pickId = `${user.uid}_${selectedRace.id}`;
       await setDoc(
-        doc(db, 'artifacts', appId, 'public', 'data', 'predictions', predId),
+        doc(db, 'artifacts', appId, 'public', 'data', 'picks', pickId),
         {
-          raceId: selectedRace.id,
           userId: user.uid,
-          playerName: playerDisplayName,
-          answers,
-          manualPoints: existing?.manualPoints ?? null,
-          points: existing?.points ?? 0,
+          email: (user.email || '').toLowerCase(),
+          raceId: selectedRace.id,
+          answers: pickDraft,
+          sprintAnswers: sprintDraft,
           updatedAt: Date.now(),
         },
         { merge: true }
       );
-      setSubmitMessage('¡Tu prode se guardó correctamente!');
+      setSaveBanner('¡Prode guardado en F1UM CABA!');
+      setTimeout(() => setSaveBanner(''), 3000);
     } catch (err) {
       console.error('Error guardando prode:', err);
-      setSubmitMessage('Error al guardar el prode. Revisá permisos de Firestore.');
+      setSaveBanner('Error al guardar el prode.');
     }
   };
 
-  // ==========================================================================
-  // HANDLERS DE ADMIN (CARRERAS, PREGUNTAS, PUNTUACIÓN, SPRINT, USUARIOS)
-  // ==========================================================================
-  const handleLinkCalendarRace = (calId) => {
-    const cal = CALENDAR_2027.find((c) => c.id === calId);
-    if (!cal) {
-      setNewRace((prev) => ({ ...prev, calendarId: '', sessions: null }));
+  const handleSavePreseason = async (e) => {
+    e.preventDefault();
+    if (!user || user.isAnonymous) {
+      setAuthMode('login');
+      setAuthModalOpen(true);
       return;
     }
-    setNewRace((prev) => ({
-      ...prev,
-      calendarId: cal.id,
-      name: cal.name,
-      circuit: cal.circuit,
-      flag: cal.flag,
-      date: cal.dates,
-      isSprint: cal.isSprint,
-      sessions: cal.sessions,
-    }));
-  };
-
-  const handleCreateOrUpdateRace = async (e) => {
-    e.preventDefault();
-    setAdminMessage('');
-    if (!newRace.name.trim()) return;
-
     try {
-      const sprintExtraQuestions = newRace.isSprint ? sprintTemplate : [];
-      const mergedQuestions = editingRaceId
-        ? undefined
-        : [...DEFAULT_BASE_QUESTIONS, ...sprintExtraQuestions];
-
-      if (editingRaceId) {
-        const target = races.find((r) => r.id === editingRaceId);
-        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', editingRaceId), {
-          name: newRace.name.trim(),
-          circuit: newRace.circuit.trim(),
-          flag: newRace.flag || '🏁',
-          date: newRace.date.trim(),
-          status: newRace.status,
-          isSprint: Boolean(newRace.isSprint),
-          isPreseason: Boolean(newRace.isPreseason),
-          calendarId: newRace.calendarId || '',
-          sessions: newRace.sessions || target?.sessions || null,
-        });
-        setEditingRaceId(null);
-        setAdminMessage('GP actualizado.');
-      } else {
-        const slug = `${newRace.name
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/(^-|-$)/g, '')}-${Date.now().toString().slice(-4)}`;
-        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', slug), {
-          name: newRace.name.trim(),
-          circuit: newRace.circuit.trim(),
-          flag: newRace.flag || '🏁',
-          date: newRace.date.trim(),
-          status: newRace.status,
-          isSprint: Boolean(newRace.isSprint),
-          isPreseason: Boolean(newRace.isPreseason),
-          calendarId: newRace.calendarId || '',
-          sessions: newRace.sessions || null,
-          questions: mergedQuestions,
-          correctAnswers: {},
-          createdAt: Date.now(),
-        });
-        setSelectedRaceForScoring(slug);
-        setAdminMessage('GP creado y publicado.');
-      }
-
-      setNewRace({
-        name: '',
-        circuit: '',
-        flag: '🏁',
-        date: '',
-        status: 'Abierto',
-        isSprint: false,
-        isPreseason: false,
-        calendarId: '',
-        sessions: null,
-      });
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'preseason', user.uid),
+        {
+          userId: user.uid,
+          email: (user.email || '').toLowerCase(),
+          ...preseasonDraft,
+          updatedAt: Date.now(),
+        },
+        { merge: true }
+      );
+      setPreseasonSavedMsg('Prode de pretemporada guardado.');
+      setTimeout(() => setPreseasonSavedMsg(''), 3000);
     } catch (err) {
-      console.error('Error guardando GP:', err);
-      setAdminMessage('No se pudo guardar el GP.');
+      console.error('Error guardando pretemporada:', err);
     }
   };
 
-  const handleStartEditRace = (race) => {
-    setEditingRaceId(race.id);
-    setNewRace({
-      name: race.name || '',
-      circuit: race.circuit || '',
-      flag: race.flag || '🏁',
-      date: race.date || '',
-      status: race.status || 'Abierto',
-      isSprint: Boolean(race.isSprint),
-      isPreseason: Boolean(race.isPreseason),
-      calendarId: race.calendarId || '',
-      sessions: race.sessions || null,
-    });
-    setAdminSubTab('races');
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    if (!user || user.isAnonymous) {
+      setAuthMode('login');
+      setAuthModalOpen(true);
+      return;
+    }
+    try {
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid),
+        {
+          uid: user.uid,
+          email: (user.email || '').toLowerCase(),
+          nickname: profileForm.nickname.trim() || user.email?.split('@')[0] || 'Jugador',
+          favoriteTeam: profileForm.favoriteTeam,
+          favoriteDriver: profileForm.favoriteDriver,
+          updatedAt: Date.now(),
+        },
+        { merge: true }
+      );
+      setProfileSavedMsg('Perfil actualizado.');
+      setTimeout(() => setProfileSavedMsg(''), 3000);
+    } catch (err) {
+      console.error('Error guardando perfil:', err);
+    }
+  };
+
+  // --------------------------------------------------------------------------
+  // ACCIONES ADMIN
+  // --------------------------------------------------------------------------
+  const notifyAdmin = (msg) => {
+    setAdminToast(msg);
+    setTimeout(() => setAdminToast(''), 3500);
+  };
+
+  const handleSeedCalendar = async () => {
+    try {
+      const batch = writeBatch(db);
+      CALENDAR_2027.forEach((r) => {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'races', r.id);
+        batch.set(
+          ref,
+          {
+            ...r,
+            locked: false,
+            questions: DEFAULT_QUESTIONS,
+            results: {},
+            sprintResults: {},
+          },
+          { merge: true }
+        );
+      });
+      await batch.commit();
+      notifyAdmin('Calendario 2027 inicializado en Firestore.');
+    } catch (err) {
+      console.error(err);
+      notifyAdmin('Error al inicializar calendario.');
+    }
+  };
+
+  const handleCreateRace = async (e) => {
+    e.preventDefault();
+    if (!newRaceForm.name.trim()) return;
+    const id = `gp-${Date.now()}`;
+    const nextRound = races.length + 1;
+    try {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', id), {
+        id,
+        round: nextRound,
+        name: newRaceForm.name.trim(),
+        circuit: newRaceForm.circuit.trim() || 'Circuito Oficial',
+        date: newRaceForm.date,
+        hasSprint: newRaceForm.hasSprint,
+        locked: newRaceForm.locked,
+        questions: DEFAULT_QUESTIONS,
+        results: {},
+        sprintResults: {},
+      });
+      setNewRaceForm({ name: '', circuit: '', date: '2027-04-01', hasSprint: false, locked: false });
+      notifyAdmin('Carrera creada.');
+    } catch (err) {
+      console.error(err);
+      notifyAdmin('Error creando carrera.');
+    }
+  };
+
+  const handleToggleLock = async (race) => {
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
+        locked: !race.locked,
+      });
+      notifyAdmin(`${race.name} ${!race.locked ? 'bloqueada' : 'desbloqueada'}.`);
+    } catch (err) {
+      console.error(err);
+    }
   };
 
   const handleDeleteRace = async (raceId) => {
     try {
       await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', raceId));
-      if (selectedRaceIdForForm === raceId) setSelectedRaceIdForForm('');
-      if (selectedRaceForScoring === raceId) setSelectedRaceForScoring('');
-      setAdminMessage('GP eliminado.');
+      notifyAdmin('Carrera eliminada.');
     } catch (err) {
-      console.error('Error eliminando GP:', err);
+      console.error(err);
     }
   };
 
-  const handleAddQuestionToRace = async (raceId) => {
-    const race = races.find((r) => r.id === raceId);
-    if (!race || !newQuestion.label.trim()) return;
-
-    const options =
-      newQuestion.type === 'positions_1_22'
-        ? NUMBERS_1_TO_22
-        : newQuestion.optionsText
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean);
-
-    const qObj = {
-      id: `q_${Date.now()}`,
-      label: newQuestion.label.trim(),
-      type: newQuestion.type === 'positions_1_22' ? 'aproximacion' : newQuestion.type,
-      points: Number(newQuestion.points) || 5,
-      isApprox: Boolean(newQuestion.isApprox || newQuestion.type === 'positions_1_22'),
-      options,
-    };
-
-    try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', raceId), {
-        questions: [...(race.questions || []), qObj],
-      });
-      setNewQuestion({
-        label: '',
-        type: 'multiple',
-        points: 10,
-        isApprox: false,
-        optionsText: DRIVERS_2027.join(', '),
-      });
-      setAdminMessage('Pregunta agregada.');
-    } catch (err) {
-      console.error('Error agregando pregunta:', err);
-    }
-  };
-
-  const handleUpdateQuestionField = async (raceId, questionId, patch) => {
-    const race = races.find((r) => r.id === raceId);
-    if (!race) return;
-    const updatedQuestions = (race.questions || []).map((q) =>
-      q.id === questionId ? { ...q, ...patch } : q
-    );
-    try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', raceId), {
-        questions: updatedQuestions,
-      });
-    } catch (err) {
-      console.error('Error actualizando pregunta:', err);
-    }
-  };
-
-  const handleDeleteQuestionFromRace = async (raceId, questionId) => {
-    const race = races.find((r) => r.id === raceId);
-    if (!race) return;
-    const updatedQuestions = (race.questions || []).filter((q) => q.id !== questionId);
-    try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', raceId), {
-        questions: updatedQuestions,
-      });
-    } catch (err) {
-      console.error('Error eliminando pregunta:', err);
-    }
-  };
-
-  const handleSetCorrectAnswer = async (raceId, questionId, value) => {
-    const race = races.find((r) => r.id === raceId);
-    if (!race) return;
-    const nextCorrect = { ...(race.correctAnswers || {}), [questionId]: value };
-    try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', raceId), {
-        correctAnswers: nextCorrect,
-      });
-    } catch (err) {
-      console.error('Error guardando respuesta oficial:', err);
-    }
-  };
-
-  const handleRecalculateRacePoints = async (raceId) => {
-    const race = races.find((r) => r.id === raceId);
-    if (!race) return;
-    const correct = race.correctAnswers || {};
-    const questions = race.questions || [];
-    const racePreds = predictions.filter((p) => p.raceId === raceId);
-
-    try {
-      for (const pred of racePreds) {
-        if (typeof pred.manualPoints === 'number' && !Number.isNaN(pred.manualPoints)) {
-          await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'predictions', pred.id), {
-            points: pred.manualPoints,
-          });
-          continue;
-        }
-
-        let total = 0;
-        for (const q of questions) {
-          const official = correct[q.id];
-          const userAns = pred.answers?.[q.id];
-          if (!official || !userAns) continue;
-
-          if (q.isApprox || q.type === 'aproximacion') {
-            const diff = Math.abs(Number(official) - Number(userAns));
-            if (!Number.isNaN(diff)) {
-              if (diff === 0) total += Number(q.points || 0);
-              else if (diff === 1) total += Math.round(Number(q.points || 0) * 0.6);
-              else if (diff <= 3) total += Math.round(Number(q.points || 0) * 0.3);
-            }
-          } else if (String(official).trim().toLowerCase() === String(userAns).trim().toLowerCase()) {
-            total += Number(q.points || 0);
-          }
-        }
-
-        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'predictions', pred.id), {
-          points: total,
-        });
-      }
-      setAdminMessage('Puntos recalculados para todos los participantes.');
-    } catch (err) {
-      console.error('Error recalculando puntos:', err);
-    }
-  };
-
-  const handleSetManualPoints = async (predId, value) => {
-    const num = value === '' ? null : Number(value);
-    try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'predictions', predId), {
-        manualPoints: num,
-        points: num !== null && !Number.isNaN(num) ? num : 0,
-      });
-    } catch (err) {
-      console.error('Error asignando puntos manuales:', err);
-    }
-  };
-
-  // Plantilla Sprint fija editable
-  const handleAddSprintTemplateQuestion = async () => {
-    if (!newSprintQuestion.label.trim()) return;
-    const options =
-      newSprintQuestion.type === 'positions_1_22'
-        ? NUMBERS_1_TO_22
-        : newSprintQuestion.optionsText
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean);
-
-    const qObj = {
-      id: `sq_${Date.now()}`,
-      label: newSprintQuestion.label.trim(),
-      type: newSprintQuestion.type === 'positions_1_22' ? 'aproximacion' : newSprintQuestion.type,
-      points: Number(newSprintQuestion.points) || 8,
-      isApprox: Boolean(newSprintQuestion.isApprox || newSprintQuestion.type === 'positions_1_22'),
-      options,
-    };
-
-    const nextTpl = [...sprintTemplate, qObj];
+  const handleSaveRaceConfigAndResults = async () => {
+    if (!editingRaceId) return;
     try {
       await setDoc(
-        doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprintTemplate'),
-        { questions: nextTpl },
+        doc(db, 'artifacts', appId, 'public', 'data', 'races', editingRaceId),
+        {
+          questions: questionsDraft,
+          results: resultsDraft,
+        },
         { merge: true }
       );
-      setSprintTemplate(nextTpl);
-      setNewSprintQuestion({
-        label: '',
-        type: 'multiple',
-        points: 8,
-        isApprox: false,
-        optionsText: DRIVERS_2027.join(', '),
-      });
-      setAdminMessage('Pregunta agregada a la plantilla Sprint.');
+      notifyAdmin('Preguntas, puntajes y resultados guardados.');
     } catch (err) {
-      console.error('Error guardando plantilla Sprint:', err);
+      console.error(err);
+      notifyAdmin('Error guardando resultados.');
     }
   };
 
-  const handleDeleteSprintTemplateQuestion = async (qId) => {
-    const nextTpl = sprintTemplate.filter((q) => q.id !== qId);
+  const handleSaveSprintTemplate = async () => {
     try {
-      await setDoc(
-        doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprintTemplate'),
-        { questions: nextTpl },
-        { merge: true }
-      );
-      setSprintTemplate(nextTpl);
-    } catch (err) {
-      console.error('Error borrando pregunta de plantilla Sprint:', err);
-    }
-  };
-
-  const handleToggleUserRole = async (uid, currentRole) => {
-    const nextRole = currentRole === 'admin' ? 'user' : 'admin';
-    try {
-      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', uid), {
-        role: nextRole,
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprint'), {
+        questions: sprintTemplate,
       });
+      notifyAdmin('Plantilla fija de Sprint guardada.');
     } catch (err) {
-      console.error('Error cambiando rol:', err);
+      console.error(err);
+      notifyAdmin('Error guardando plantilla Sprint.');
     }
   };
 
-  // ==========================================================================
-  // TABLAS DE POSICIONES (CAMPEONATO VS PRETEMPORADA SEPARADA)
-  // ==========================================================================
-  const { championshipStandings, preseasonStandings } = useMemo(() => {
-    const raceMap = new Map(races.map((r) => [r.id, r]));
-    const champTotals = new Map();
-    const preTotals = new Map();
-
-    for (const pred of predictions) {
-      const race = raceMap.get(pred.raceId);
-      if (!race) continue;
-      const targetMap = race.isPreseason ? preTotals : champTotals;
-      const name = pred.playerName || 'Jugador';
-      const current = targetMap.get(pred.userId) || {
-        userId: pred.userId,
-        playerName: name,
-        points: 0,
-        racesCount: 0,
-      };
-      current.points += Number(pred.points || 0);
-      current.racesCount += 1;
-      targetMap.set(pred.userId, current);
-    }
-
-    const sortFn = (a, b) => b.points - a.points || b.racesCount - a.racesCount;
-    return {
-      championshipStandings: Array.from(champTotals.values()).sort(sortFn),
-      preseasonStandings: Array.from(preTotals.values()).sort(sortFn),
-    };
-  }, [races, predictions]);
-
-  const scoringRace = useMemo(
-    () => races.find((r) => r.id === selectedRaceForScoring) || null,
-    [races, selectedRaceForScoring]
-  );
-
-  // ==========================================================================
-  // RENDER
-  // ==========================================================================
+  // --------------------------------------------------------------------------
+  // PANTALLA DE CARGA
+  // --------------------------------------------------------------------------
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center">
-        <div className="flex items-center gap-3 text-zinc-300">
-          <Sparkles className="w-5 h-5 text-rose-500 animate-spin" />
-          <span className="text-sm font-medium">Cargando Prode F1...</span>
+      <div className="min-h-screen bg-[#0b0b0d] text-white flex items-center justify-center">
+        <div className="text-center space-y-2">
+          <div className="w-10 h-10 border-4 border-[#E10600] border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-semibold tracking-wide text-zinc-300">
+            Cargando F1UM CABA...
+          </p>
         </div>
       </div>
     );
   }
 
+  // --------------------------------------------------------------------------
+  // RENDER PRINCIPAL
+  // --------------------------------------------------------------------------
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
-      {/* HEADER */}
-      <header className="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur border-b border-zinc-800">
+    <div className="min-h-screen bg-[#0b0b0d] text-zinc-100 flex flex-col">
+      {/* HEADER HUD ROJO F1 CLÁSICO */}
+      <header className="sticky top-0 z-30 bg-[#0b0b0d]/95 backdrop-blur border-b-2 border-[#E10600]">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <F1BrandLogo />
             <div>
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
-                Prode Amigos
+              <h1 className="text-base sm:text-lg font-black tracking-wide text-white uppercase leading-tight">
+                F1UM CABA
               </h1>
-              <p className="text-[11px] text-zinc-400">Temporada 2027 • Hora Argentina (ART)</p>
+              <p className="text-[11px] text-zinc-400">
+                Temporada 2027 • Telemetría & Prode
+              </p>
             </div>
           </div>
 
           <nav className="flex items-center gap-1.5 flex-wrap">
             <button
               onClick={() => setActiveTab('prode')}
-              className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 transition ${
+              className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 border transition ${
                 activeTab === 'prode'
-                  ? 'bg-rose-600 text-white'
-                  : 'bg-zinc-900 text-zinc-300 hover:bg-zinc-800'
+                  ? 'bg-[#E10600] text-white border-[#E10600]'
+                  : 'bg-[#141418] text-zinc-300 border-zinc-800 hover:border-[#E10600]/60'
               }`}
             >
               <Flag className="w-4 h-4" />
               Mis Prodes
             </button>
+
             <button
               onClick={() => setActiveTab('standings')}
-              className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 transition ${
+              className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 border transition ${
                 activeTab === 'standings'
-                  ? 'bg-rose-600 text-white'
-                  : 'bg-zinc-900 text-zinc-300 hover:bg-zinc-800'
+                  ? 'bg-[#E10600] text-white border-[#E10600]'
+                  : 'bg-[#141418] text-zinc-300 border-zinc-800 hover:border-[#E10600]/60'
               }`}
             >
               <Trophy className="w-4 h-4" />
               Posiciones
             </button>
+
             <button
               onClick={() => setActiveTab('calendar')}
-              className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 transition ${
+              className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 border transition ${
                 activeTab === 'calendar'
-                  ? 'bg-rose-600 text-white'
-                  : 'bg-zinc-900 text-zinc-300 hover:bg-zinc-800'
+                  ? 'bg-[#E10600] text-white border-[#E10600]'
+                  : 'bg-[#141418] text-zinc-300 border-zinc-800 hover:border-[#E10600]/60'
               }`}
             >
               <Calendar className="w-4 h-4" />
-              Calendario 2027
+              Calendario
             </button>
+
+            <button
+              onClick={() => setActiveTab('profile')}
+              className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 border transition ${
+                activeTab === 'profile'
+                  ? 'bg-[#E10600] text-white border-[#E10600]'
+                  : 'bg-[#141418] text-zinc-300 border-zinc-800 hover:border-[#E10600]/60'
+              }`}
+            >
+              <Users className="w-4 h-4" />
+              Perfil
+            </button>
+
             {isAdmin && (
               <button
                 onClick={() => setActiveTab('admin')}
-                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium flex items-center gap-1.5 transition ${
+                className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-bold flex items-center gap-1.5 border transition ${
                   activeTab === 'admin'
-                    ? 'bg-amber-500 text-zinc-950 font-semibold'
-                    : 'bg-zinc-900 text-amber-300 hover:bg-zinc-800'
+                    ? 'bg-amber-500 text-zinc-950 border-amber-400'
+                    : 'bg-[#141418] text-amber-300 border-amber-500/40 hover:bg-zinc-900'
                 }`}
               >
                 <Settings className="w-4 h-4" />
@@ -908,15 +838,15 @@ export default function App() {
           <div className="flex items-center gap-2">
             {user && !user.isAnonymous ? (
               <>
-                <span className="text-xs text-zinc-300 bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-xl">
-                  {playerDisplayName} {isAdmin ? '• Admin' : ''}
+                <span className="hidden md:inline text-xs text-zinc-300 bg-[#141418] border border-zinc-800 px-2.5 py-1.5 rounded-lg">
+                  {currentUserMeta?.nickname || user.email}
                 </span>
                 <button
                   onClick={handleLogout}
-                  className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800"
-                  title="Cerrar sesión"
+                  className="px-3 py-1.5 rounded-lg bg-[#141418] hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold flex items-center gap-1.5"
                 >
-                  <LogOut className="w-4 h-4" />
+                  <LogOut className="w-3.5 h-3.5" />
+                  Salir
                 </button>
               </>
             ) : (
@@ -926,10 +856,10 @@ export default function App() {
                   setAuthError('');
                   setAuthModalOpen(true);
                 }}
-                className="px-3.5 py-2 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5"
+                className="px-3.5 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold flex items-center gap-1.5"
               >
                 <LogIn className="w-4 h-4" />
-                Iniciar sesión
+                Ingresar
               </button>
             )}
           </div>
@@ -938,222 +868,302 @@ export default function App() {
 
       {/* CONTENIDO */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
-        {/* ======================== TAB: MIS PRODES ======================== */}
+        {/* ================= MIS PRODES ================= */}
         {activeTab === 'prode' && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-6">
+            <div className="bg-[#141418] border border-zinc-800 border-l-4 border-l-[#E10600] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="text-xl font-bold text-white">Participar en un Prode</h2>
-                <p className="text-sm text-zinc-400">
-                  Elegí un GP publicado (incluye prodes de Pretemporada).
+                <h2 className="text-lg font-black uppercase text-white">Cargar Prode</h2>
+                <p className="text-xs text-zinc-400">
+                  Seleccioná un Gran Premio y completá tus pronósticos antes del bloqueo.
                 </p>
               </div>
-              {races.length > 0 && (
-                <select
-                  value={selectedRaceIdForForm}
-                  onChange={(e) => setSelectedRaceIdForForm(e.target.value)}
-                  className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2 text-sm text-white"
-                >
-                  {races.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.flag || '🏁'} {r.name} ({r.status}) {r.isPreseason ? '[Pretemporada]' : ''}
-                    </option>
-                  ))}
-                </select>
-              )}
+              <select
+                value={selectedRaceId}
+                onChange={(e) => setSelectedRaceId(e.target.value)}
+                className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white min-w-[240px]"
+              >
+                {races.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    R{r.round} • {r.name} {r.locked ? '(Bloqueada)' : ''}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            {!selectedRace ? (
-              <div className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-8 text-center text-zinc-400">
-                No hay GPs cargados todavía. Creá uno desde <strong>Admin → Carreras</strong>.
-              </div>
-            ) : (
-              <form onSubmit={handleSubmitPrediction} className="space-y-4">
-                <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="text-3xl">{selectedRace.flag || '🏁'}</span>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="text-lg font-bold text-white">{selectedRace.name}</h3>
-                        {selectedRace.isSprint && (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full border border-rose-500 text-rose-300 font-semibold">
-                            SPRINT
-                          </span>
-                        )}
-                        {selectedRace.isPreseason && (
-                          <span className="text-[11px] px-2 py-0.5 rounded-full border border-sky-400 text-sky-300 font-semibold">
-                            PRETEMPORADA (Tabla aparte)
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-zinc-400">
-                        {selectedRace.circuit} • {selectedRace.date}
-                      </p>
-                    </div>
+            {selectedRace && (
+              <form
+                onSubmit={handleSavePick}
+                className="bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                  <div>
+                    <h3 className="text-base font-black text-white uppercase">
+                      {selectedRace.name}
+                    </h3>
+                    <p className="text-xs text-zinc-400">
+                      {selectedRace.circuit} • {selectedRace.date}
+                    </p>
                   </div>
-                  <span
-                    className={`text-xs font-semibold px-3 py-1 rounded-full ${
-                      selectedRace.status === 'Abierto'
-                        ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'
-                        : 'bg-zinc-800 text-zinc-400'
-                    }`}
-                  >
-                    {selectedRace.status}
-                  </span>
+                  {selectedRace.locked ? (
+                    <span className="px-2.5 py-1 rounded bg-red-950 text-red-300 border border-red-700 text-xs font-bold">
+                      Bloqueada
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-1 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 text-xs font-bold">
+                      Abierta
+                    </span>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {(selectedRace.questions || []).map((q) => {
-                    const currentVal = answers[q.id] || '';
-                    const isApproxQ = Boolean(q.isApprox || q.type === 'aproximacion');
-                    const options = Array.isArray(q.options) ? q.options : [];
-
+                  {(selectedRace.questions || DEFAULT_QUESTIONS).map((q) => {
+                    const isApprox = q.type === 'approx';
                     return (
                       <div
                         key={q.id}
-                        className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3"
+                        className={`rounded-xl p-3.5 bg-[#0b0b0d] ${
+                          isApprox
+                            ? 'border-2 border-amber-400'
+                            : 'border border-zinc-800'
+                        }`}
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="space-y-1">
-                            <label className="text-sm font-semibold text-white block">
-                              {q.label}
-                            </label>
-                            {isApproxQ && (
-                              <span className="inline-block text-[11px] font-medium text-amber-300 border border-amber-400 rounded-md px-2 py-0.5">
-                                Aproximación
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-xs font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-2.5 py-1 rounded-lg shrink-0">
-                            +{q.points || 0} pts
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="text-xs font-bold text-white">
+                            {q.label}
+                          </label>
+                          <span className="text-[11px] font-bold text-[#E10600]">
+                            +{q.points} pts
                           </span>
                         </div>
 
-                        {options.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1">
-                            {options.map((opt) => {
-                              const active = currentVal === opt;
-                              return (
-                                <button
-                                  type="button"
-                                  key={opt}
-                                  onClick={() => handleSelectAnswer(q.id, opt)}
-                                  className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${
-                                    active
-                                      ? 'bg-rose-600 text-white border-rose-500'
-                                      : 'bg-zinc-950 text-zinc-300 border-zinc-800 hover:border-zinc-600'
-                                  }`}
-                                >
-                                  {opt}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        ) : null}
-
-                        <div className="flex gap-2">
+                        {q.type === 'approx' ? (
                           <input
-                            type="text"
-                            placeholder="Otra respuesta / escribir manualmente..."
-                            value={customInputs[q.id] ?? (options.includes(currentVal) ? '' : currentVal)}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setCustomInputs((prev) => ({ ...prev, [q.id]: val }));
-                              handleSelectAnswer(q.id, val);
-                            }}
-                            className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-xs text-white"
+                            type="number"
+                            min="0"
+                            max="24"
+                            disabled={selectedRace.locked}
+                            value={pickDraft[q.id] ?? ''}
+                            onChange={(e) =>
+                              setPickDraft({ ...pickDraft, [q.id]: e.target.value })
+                            }
+                            placeholder="Ej: 3"
+                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                           />
-                        </div>
+                        ) : (
+                          <select
+                            disabled={selectedRace.locked}
+                            value={pickDraft[q.id] ?? ''}
+                            onChange={(e) =>
+                              setPickDraft({ ...pickDraft, [q.id]: e.target.value })
+                            }
+                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                          >
+                            <option value="">Seleccionar...</option>
+                            {(q.options || []).map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       </div>
                     );
                   })}
                 </div>
 
-                {submitMessage && (
-                  <div className="bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-3 text-sm text-emerald-300 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    {submitMessage}
+                {selectedRace.hasSprint && (
+                  <div className="border-t border-zinc-800 pt-4 space-y-3">
+                    <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
+                      <Zap className="w-4 h-4" />
+                      Sprint Weekend (Plantilla Fija)
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {sprintTemplate.map((sq) => (
+                        <div key={sq.id} className="bg-[#0b0b0d] border border-zinc-800 rounded-xl p-3">
+                          <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                            {sq.label} (+{sq.points} pts)
+                          </label>
+                          <select
+                            disabled={selectedRace.locked}
+                            value={sprintDraft[sq.id] ?? ''}
+                            onChange={(e) =>
+                              setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value })
+                            }
+                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white"
+                          >
+                            <option value="">Seleccionar...</option>
+                            {DRIVERS_2027.map((d) => (
+                              <option key={d} value={d}>
+                                {d}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={selectedRace.status !== 'Abierto'}
-                    className="px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white font-semibold text-sm flex items-center gap-2"
-                  >
-                    <Save className="w-4 h-4" />
-                    Guardar mi Prode
-                  </button>
-                </div>
+                {saveBanner && (
+                  <div className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4" />
+                    {saveBanner}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={selectedRace.locked}
+                  className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] disabled:opacity-50 text-white text-sm font-bold flex items-center gap-2"
+                >
+                  <Save className="w-4 h-4" />
+                  Guardar Prode
+                </button>
               </form>
             )}
+
+            {/* PRODES DE PRETEMPORADA (TABLA SEPARADA) */}
+            <section className="bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-[#E10600]" />
+                <div>
+                  <h3 className="text-base font-black uppercase text-white">
+                    Prodes de Pretemporada 2027
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    Pronósticos generales de campeonato, separada de la tabla de carreras.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSavePreseason} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Campeón de Pilotos</label>
+                  <select
+                    value={preseasonDraft.championDriver}
+                    onChange={(e) =>
+                      setPreseasonDraft({ ...preseasonDraft, championDriver: e.target.value })
+                    }
+                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  >
+                    {DRIVERS_2027.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Campeón de Constructores</label>
+                  <select
+                    value={preseasonDraft.championTeam}
+                    onChange={(e) =>
+                      setPreseasonDraft({ ...preseasonDraft, championTeam: e.target.value })
+                    }
+                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  >
+                    {TEAMS_2027.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Mayor Sorpresa</label>
+                  <select
+                    value={preseasonDraft.biggestSurprise}
+                    onChange={(e) =>
+                      setPreseasonDraft({ ...preseasonDraft, biggestSurprise: e.target.value })
+                    }
+                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  >
+                    {TEAMS_2027.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="md:col-span-3 flex items-center gap-3">
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold"
+                  >
+                    Guardar Pretemporada
+                  </button>
+                  {preseasonSavedMsg && (
+                    <span className="text-xs text-emerald-400">{preseasonSavedMsg}</span>
+                  )}
+                </div>
+              </form>
+
+              <div className="overflow-x-auto pt-2">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-zinc-800 text-zinc-400 uppercase">
+                      <th className="py-2 pr-3">Jugador</th>
+                      <th className="py-2 px-3">Piloto Campeón</th>
+                      <th className="py-2 px-3">Constructor</th>
+                      <th className="py-2 pl-3">Sorpresa</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preseasonPicks.map((row) => {
+                      const meta = usersMeta.find((u) => u.id === row.userId);
+                      return (
+                        <tr key={row.id} className="border-b border-zinc-800/60">
+                          <td className="py-2 pr-3 font-semibold text-white">
+                            {meta?.nickname || row.email?.split('@')[0] || row.userId.slice(0, 6)}
+                          </td>
+                          <td className="py-2 px-3">{row.championDriver}</td>
+                          <td className="py-2 px-3">{row.championTeam}</td>
+                          <td className="py-2 pl-3">{row.biggestSurprise}</td>
+                        </tr>
+                      );
+                    })}
+                    {preseasonPicks.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="py-4 text-center text-zinc-500">
+                          Todavía no hay pronósticos de pretemporada cargados.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           </div>
         )}
 
-        {/* ======================== TAB: POSICIONES ======================== */}
+        {/* ================= POSICIONES ================= */}
         {activeTab === 'standings' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-white">Tablas de Posiciones</h2>
-                <p className="text-sm text-zinc-400">
-                  La pretemporada se suma en una tabla aparte y no afecta el campeonato.
-                </p>
-              </div>
-              <div className="flex bg-zinc-900 p-1 rounded-xl border border-zinc-800">
-                <button
-                  onClick={() => setStandingsMode('championship')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
-                    standingsMode === 'championship'
-                      ? 'bg-rose-600 text-white'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  Campeonato 2027
-                </button>
-                <button
-                  onClick={() => setStandingsMode('preseason')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
-                    standingsMode === 'preseason'
-                      ? 'bg-sky-500 text-zinc-950'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  Pretemporada (Aparte)
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-zinc-950 text-zinc-400 text-xs uppercase border-b border-zinc-800">
-                  <tr>
-                    <th className="py-3 px-4">#</th>
-                    <th className="py-3 px-4">Jugador</th>
-                    <th className="py-3 px-4">Prodes</th>
-                    <th className="py-3 px-4 text-right">Puntos</th>
+          <div className="bg-[#141418] border border-zinc-800 border-l-4 border-l-[#E10600] rounded-xl p-5 space-y-4">
+            <h2 className="text-lg font-black uppercase text-white">
+              Tabla de Posiciones • F1UM CABA
+            </h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm border-collapse">
+                <thead>
+                  <tr className="border-b border-zinc-800 text-xs text-zinc-400 uppercase">
+                    <th className="py-2.5 pr-3">#</th>
+                    <th className="py-2.5 px-3">Jugador</th>
+                    <th className="py-2.5 px-3">Equipo</th>
+                    <th className="py-2.5 px-3">Piloto</th>
+                    <th className="py-2.5 px-3">Prodes</th>
+                    <th className="py-2.5 pl-3 text-right">Puntos</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {(standingsMode === 'championship'
-                    ? championshipStandings
-                    : preseasonStandings
-                  ).map((row, idx) => (
-                    <tr key={row.userId} className="border-b border-zinc-800/60 last:border-none">
-                      <td className="py-3 px-4 font-bold text-zinc-400">{idx + 1}</td>
-                      <td className="py-3 px-4 font-semibold text-white">{row.playerName}</td>
-                      <td className="py-3 px-4 text-zinc-400">{row.racesCount}</td>
-                      <td className="py-3 px-4 text-right font-bold text-rose-400">{row.points}</td>
+                  {standings.map((row, idx) => (
+                    <tr key={row.userId} className="border-b border-zinc-800/60">
+                      <td className="py-3 pr-3 font-black text-[#E10600]">{idx + 1}</td>
+                      <td className="py-3 px-3 font-bold text-white">{row.nickname}</td>
+                      <td className="py-3 px-3 text-zinc-300">{row.favoriteTeam}</td>
+                      <td className="py-3 px-3 text-zinc-300">{row.favoriteDriver}</td>
+                      <td className="py-3 px-3 text-zinc-400">{row.picksCount}</td>
+                      <td className="py-3 pl-3 text-right font-black text-white">{row.points}</td>
                     </tr>
                   ))}
-                  {(standingsMode === 'championship'
-                    ? championshipStandings
-                    : preseasonStandings
-                  ).length === 0 && (
+                  {standings.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="py-8 text-center text-zinc-500">
-                        Todavía no hay puntos registrados en esta tabla.
+                      <td colSpan={6} className="py-6 text-center text-zinc-500">
+                        Aún no hay puntos calculados.
                       </td>
                     </tr>
                   )}
@@ -1163,377 +1173,216 @@ export default function App() {
           </div>
         )}
 
-        {/* ======================== TAB: CALENDARIO 2027 ======================== */}
+        {/* ================= CALENDARIO 2027 ================= */}
         {activeTab === 'calendar' && (
-          <div className="space-y-4">
-            <div>
-              <h2 className="text-xl font-bold text-white">Calendario Fórmula 1 2027</h2>
-              <p className="text-sm text-zinc-400">
-                Horarios adaptados a Argentina (ART). Vinculá cualquier GP directo a tu prode.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {CALENDAR_2027.map((gp) => {
-                const linkedRace = races.find((r) => r.calendarId === gp.id);
-                return (
-                  <div
-                    key={gp.id}
-                    className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 flex items-start gap-3.5"
-                  >
-                    <div className="w-12 h-12 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-center text-2xl shrink-0">
-                      {gp.flag}
-                    </div>
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold text-zinc-400">
-                          Ronda {gp.round} • {gp.dates}
-                        </span>
-                        {gp.isSprint && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border border-amber-400 text-amber-300">
-                            SPRINT
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-sm font-bold text-white truncate">{gp.name}</h3>
-                      <p className="text-xs text-zinc-400 truncate">{gp.circuit}</p>
-                      <div className="text-[11px] text-zinc-300 pt-1 flex flex-wrap gap-x-3 gap-y-1">
-                        <span>Qualy: {gp.sessions.quali}</span>
-                        {gp.sessions.sprint && <span>Sprint: {gp.sessions.sprint}</span>}
-                        <span>Carrera: {gp.sessions.race}</span>
-                      </div>
-
-                      <div className="pt-2">
-                        {linkedRace ? (
-                          <button
-                            onClick={() => {
-                              setSelectedRaceIdForForm(linkedRace.id);
-                              setActiveTab('prode');
-                            }}
-                            className="text-xs font-semibold text-emerald-400 hover:underline flex items-center gap-1"
-                          >
-                            <Link2 className="w-3.5 h-3.5" />
-                            Vinculado • Ir al Prode
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                        ) : isAdmin ? (
-                          <button
-                            onClick={() => {
-                              handleLinkCalendarRace(gp.id);
-                              setActiveTab('admin');
-                              setAdminSubTab('races');
-                            }}
-                            className="text-xs font-semibold text-rose-400 hover:text-rose-300 flex items-center gap-1"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            Vincular y crear Prode
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {races.map((r) => (
+              <div
+                key={r.id}
+                className="bg-[#141418] border border-zinc-800 hover:border-[#E10600]/70 rounded-xl p-4 flex flex-col justify-between gap-3 transition"
+              >
+                <div>
+                  <div className="flex items-center justify-between text-xs mb-1">
+                    <span className="font-black text-[#E10600] uppercase">Ronda {r.round}</span>
+                    <span className="text-zinc-400">{r.date}</span>
                   </div>
-                );
-              })}
-            </div>
+                  <h3 className="text-base font-black text-white">{r.name}</h3>
+                  <p className="text-xs text-zinc-400">{r.circuit}</p>
+                </div>
+                <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
+                  <span className="text-[11px] font-semibold text-zinc-300">
+                    {r.hasSprint ? 'Sprint Weekend' : 'Formato Clásico'}
+                  </span>
+                  <button
+                    onClick={() => {
+                      setSelectedRaceId(r.id);
+                      setActiveTab('prode');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold"
+                  >
+                    Cargar Prode
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
-        {/* ======================== TAB: ADMIN ======================== */}
-        {activeTab === 'admin' && isAdmin && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-amber-400" />
-                <h2 className="text-xl font-bold text-white">Panel de Administración</h2>
-              </div>
+        {/* ================= PERFIL ================= */}
+        {activeTab === 'profile' && (
+          <div className="max-w-xl bg-[#141418] border border-zinc-800 border-l-4 border-l-[#E10600] rounded-xl p-5 space-y-4">
+            <div>
+              <h2 className="text-lg font-black uppercase text-white">Mi Perfil</h2>
+              <p className="text-xs text-zinc-400">
+                Configurá tu apodo, equipo favorito y piloto favorito para F1UM CABA.
+              </p>
+            </div>
 
-              <div className="flex flex-wrap gap-1.5">
+            {!user || user.isAnonymous ? (
+              <button
+                onClick={() => {
+                  setAuthMode('login');
+                  setAuthModalOpen(true);
+                }}
+                className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
+              >
+                Iniciar sesión para editar perfil
+              </button>
+            ) : (
+              <form onSubmit={handleSaveProfile} className="space-y-3">
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Apodo</label>
+                  <input
+                    type="text"
+                    value={profileForm.nickname}
+                    onChange={(e) => setProfileForm({ ...profileForm, nickname: e.target.value })}
+                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Equipo favorito</label>
+                  <select
+                    value={profileForm.favoriteTeam}
+                    onChange={(e) => setProfileForm({ ...profileForm, favoriteTeam: e.target.value })}
+                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  >
+                    {TEAMS_2027.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Piloto favorito</label>
+                  <select
+                    value={profileForm.favoriteDriver}
+                    onChange={(e) => setProfileForm({ ...profileForm, favoriteDriver: e.target.value })}
+                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  >
+                    {DRIVERS_2027.map((d) => (
+                      <option key={d} value={d}>{d}</option>
+                    ))}
+                  </select>
+                </div>
+                {profileSavedMsg && (
+                  <p className="text-xs text-emerald-400">{profileSavedMsg}</p>
+                )}
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
+                >
+                  Guardar Perfil
+                </button>
+              </form>
+            )}
+          </div>
+        )}
+
+        {/* ================= ADMIN ================= */}
+        {activeTab === 'admin' && isAdmin && (
+          <div className="bg-[#141418] border border-amber-500/40 rounded-xl p-5 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
+              <div>
+                <h2 className="text-lg font-black uppercase text-amber-400">
+                  Panel Admin • F1UM CABA
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  Sesión autorizada: {user?.email}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
                 {[
-                  { id: 'races', label: 'Carreras y Preguntas' },
-                  { id: 'score', label: 'Puntuar' },
+                  { id: 'races', label: 'Carreras' },
+                  { id: 'score', label: 'Resultados & Puntos' },
                   { id: 'sprint', label: 'Plantilla Sprint' },
                   { id: 'users', label: 'Usuarios' },
-                ].map((t) => (
+                ].map((sub) => (
                   <button
-                    key={t.id}
-                    onClick={() => setAdminSubTab(t.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
-                      adminSubTab === t.id
-                        ? 'bg-amber-400 text-zinc-950'
-                        : 'bg-zinc-900 text-zinc-300 hover:bg-zinc-800'
+                    key={sub.id}
+                    onClick={() => setAdminSubTab(sub.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
+                      adminSubTab === sub.id
+                        ? 'bg-amber-500 text-zinc-950 border-amber-400'
+                        : 'bg-[#0b0b0d] text-zinc-300 border-zinc-700'
                     }`}
                   >
-                    {t.label}
+                    {sub.label}
                   </button>
                 ))}
               </div>
             </div>
 
-            {adminMessage && (
-              <div className="bg-amber-500/10 border border-amber-400/40 text-amber-200 px-4 py-2.5 rounded-xl text-sm flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                {adminMessage}
+            {adminToast && (
+              <div className="px-3 py-2 rounded-lg bg-emerald-950 border border-emerald-700 text-emerald-300 text-xs font-semibold">
+                {adminToast}
               </div>
             )}
 
-            {/* SUBTAB: CARRERAS Y PREGUNTAS */}
             {adminSubTab === 'races' && (
-              <div className="space-y-6">
-                <form
-                  onSubmit={handleCreateOrUpdateRace}
-                  className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4"
-                >
-                  <h3 className="text-base font-bold text-white">
-                    {editingRaceId ? 'Editar GP' : 'Crear nuevo GP / Prode'}
-                  </h3>
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    onClick={handleSeedCalendar}
+                    className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white"
+                  >
+                    Sincronizar Calendario 2027 en Firestore
+                  </button>
+                </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <select
-                      value={newRace.calendarId}
-                      onChange={(e) => handleLinkCalendarRace(e.target.value)}
-                      className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white"
-                    >
-                      <option value="">Vincular desde Calendario 2027 (opcional)</option>
-                      {CALENDAR_2027.map((gp) => (
-                        <option key={gp.id} value={gp.id}>
-                          {gp.flag} R{gp.round} - {gp.name}
-                        </option>
-                      ))}
-                    </select>
-
-                    <input
-                      type="text"
-                      required
-                      placeholder="Nombre (ej: Test Pretemporada / GP Japón)"
-                      value={newRace.name}
-                      onChange={(e) => setNewRace({ ...newRace, name: e.target.value })}
-                      className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white"
-                    />
-
-                    <input
-                      type="text"
-                      placeholder="Circuito"
-                      value={newRace.circuit}
-                      onChange={(e) => setNewRace({ ...newRace, circuit: e.target.value })}
-                      className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white"
-                    />
-
-                    <input
-                      type="text"
-                      placeholder="Bandera (ej: 🇯🇵)"
-                      value={newRace.flag}
-                      onChange={(e) => setNewRace({ ...newRace, flag: e.target.value })}
-                      className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white"
-                    />
-
-                    <input
-                      type="text"
-                      placeholder="Fechas (ej: 26 - 28 Mar 2027)"
-                      value={newRace.date}
-                      onChange={(e) => setNewRace({ ...newRace, date: e.target.value })}
-                      className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white"
-                    />
-
-                    <select
-                      value={newRace.status}
-                      onChange={(e) => setNewRace({ ...newRace, status: e.target.value })}
-                      className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white"
-                    >
-                      <option value="Abierto">Abierto</option>
-                      <option value="Cerrado">Cerrado</option>
-                      <option value="Finalizado">Finalizado</option>
-                    </select>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-5 text-sm text-zinc-200">
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={newRace.isSprint}
-                        onChange={(e) => setNewRace({ ...newRace, isSprint: e.target.checked })}
-                      />
-                      Fin de semana Sprint (aplica tu plantilla fija)
-                    </label>
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={newRace.isPreseason}
-                        onChange={(e) => setNewRace({ ...newRace, isPreseason: e.target.checked })}
-                      />
-                      Prode de Pretemporada (tabla separada)
-                    </label>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <button
-                      type="submit"
-                      className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold"
-                    >
-                      {editingRaceId ? 'Guardar cambios' : 'Crear GP'}
-                    </button>
-                    {editingRaceId && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingRaceId(null);
-                          setNewRace({
-                            name: '',
-                            circuit: '',
-                            flag: '🏁',
-                            date: '',
-                            status: 'Abierto',
-                            isSprint: false,
-                            isPreseason: false,
-                            calendarId: '',
-                            sessions: null,
-                          });
-                        }}
-                        className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm"
-                      >
-                        Cancelar
-                      </button>
-                    )}
-                  </div>
+                <form onSubmit={handleCreateRace} className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-[#0b0b0d] p-4 rounded-xl border border-zinc-800">
+                  <input
+                    type="text"
+                    placeholder="Nombre GP"
+                    value={newRaceForm.name}
+                    onChange={(e) => setNewRaceForm({ ...newRaceForm, name: e.target.value })}
+                    className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Circuito"
+                    value={newRaceForm.circuit}
+                    onChange={(e) => setNewRaceForm({ ...newRaceForm, circuit: e.target.value })}
+                    className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  />
+                  <input
+                    type="date"
+                    value={newRaceForm.date}
+                    onChange={(e) => setNewRaceForm({ ...newRaceForm, date: e.target.value })}
+                    className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold rounded-lg px-3 py-2 flex items-center justify-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Agregar GP
+                  </button>
                 </form>
 
-                {/* Lista de GPs y edición de preguntas/opciones/puntos */}
-                <div className="space-y-4">
-                  {races.map((race) => (
+                <div className="space-y-2">
+                  {races.map((r) => (
                     <div
-                      key={race.id}
-                      className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-4"
+                      key={r.id}
+                      className="flex flex-wrap items-center justify-between gap-2 bg-[#0b0b0d] border border-zinc-800 rounded-lg px-3.5 py-2.5 text-xs"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="text-2xl">{race.flag || '🏁'}</span>
-                          <div>
-                            <h4 className="font-bold text-white">{race.name}</h4>
-                            <p className="text-xs text-zinc-400">
-                              {race.status} • {race.isPreseason ? 'Pretemporada' : 'Campeonato'}
-                              {race.isSprint ? ' • Sprint' : ''}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleStartEditRace(race)}
-                            className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-white flex items-center gap-1"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            Editar
-                          </button>
-                          <button
-                            onClick={() => handleDeleteRace(race.id)}
-                            className="px-3 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900 text-xs text-rose-200 flex items-center gap-1"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            Borrar
-                          </button>
-                        </div>
+                      <div>
+                        <span className="font-bold text-white">R{r.round} • {r.name}</span>{' '}
+                        <span className="text-zinc-400">({r.date})</span>
                       </div>
-
-                      {/* Preguntas del GP */}
-                      <div className="space-y-2">
-                        {(race.questions || []).map((q) => (
-                          <div
-                            key={q.id}
-                            className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <input
-                                type="text"
-                                value={q.label}
-                                onChange={(e) =>
-                                  handleUpdateQuestionField(race.id, q.id, { label: e.target.value })
-                                }
-                                className="flex-1 min-w-[200px] bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs text-white"
-                              />
-                              <div className="flex items-center gap-2">
-                                <label className="text-xs text-zinc-400 flex items-center gap-1">
-                                  Pts:
-                                  <input
-                                    type="number"
-                                    value={q.points ?? 0}
-                                    onChange={(e) =>
-                                      handleUpdateQuestionField(race.id, q.id, {
-                                        points: Number(e.target.value),
-                                      })
-                                    }
-                                    className="w-16 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-white"
-                                  />
-                                </label>
-                                <label className="text-xs text-amber-300 flex items-center gap-1">
-                                  <input
-                                    type="checkbox"
-                                    checked={Boolean(q.isApprox)}
-                                    onChange={(e) =>
-                                      handleUpdateQuestionField(race.id, q.id, {
-                                        isApprox: e.target.checked,
-                                      })
-                                    }
-                                  />
-                                  Aprox
-                                </label>
-                                <button
-                                  onClick={() => handleDeleteQuestionFromRace(race.id, q.id)}
-                                  className="text-rose-400 hover:text-rose-300 p-1"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-                            </div>
-
-                            <input
-                              type="text"
-                              value={(q.options || []).join(', ')}
-                              onChange={(e) =>
-                                handleUpdateQuestionField(race.id, q.id, {
-                                  options: e.target.value
-                                    .split(',')
-                                    .map((s) => s.trim())
-                                    .filter(Boolean),
-                                })
-                              }
-                              placeholder="Opciones separadas por coma"
-                              className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-2.5 py-1 text-[11px] text-zinc-300"
-                            />
-                          </div>
-                        ))}
-                      </div>
-
-                      {/* Agregar pregunta a este GP */}
-                      <div className="bg-zinc-950/70 border border-dashed border-zinc-700 rounded-xl p-3 grid grid-cols-1 md:grid-cols-4 gap-2">
-                        <input
-                          type="text"
-                          placeholder="Nueva pregunta..."
-                          value={newQuestion.label}
-                          onChange={(e) => setNewQuestion({ ...newQuestion, label: e.target.value })}
-                          className="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                        />
-                        <select
-                          value={newQuestion.type}
-                          onChange={(e) => setNewQuestion({ ...newQuestion, type: e.target.value })}
-                          className="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                        >
-                          <option value="multiple">Opción múltiple</option>
-                          <option value="aproximacion">Aproximación</option>
-                          <option value="positions_1_22">Posiciones 1 al 22</option>
-                        </select>
-                        <input
-                          type="number"
-                          placeholder="Puntos"
-                          value={newQuestion.points}
-                          onChange={(e) =>
-                            setNewQuestion({ ...newQuestion, points: Number(e.target.value) })
-                          }
-                          className="bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                        />
+                      <div className="flex items-center gap-2">
                         <button
-                          type="button"
-                          onClick={() => handleAddQuestionToRace(race.id)}
-                          className="bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold py-1.5"
+                          onClick={() => handleToggleLock(r)}
+                          className={`px-2.5 py-1 rounded font-bold ${
+                            r.locked ? 'bg-red-900 text-red-200' : 'bg-emerald-900 text-emerald-200'
+                          }`}
                         >
-                          + Agregar pregunta
+                          {r.locked ? 'Bloqueada' : 'Abierta'}
+                        </button>
+                        <button
+                          onClick={() => handleDeleteRace(r.id)}
+                          className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-200"
+                          title="Eliminar"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
@@ -1542,194 +1391,130 @@ export default function App() {
               </div>
             )}
 
-            {/* SUBTAB: PUNTUAR */}
             {adminSubTab === 'score' && (
-              <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <select
-                    value={selectedRaceForScoring}
-                    onChange={(e) => setSelectedRaceForScoring(e.target.value)}
-                    className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white"
-                  >
-                    {races.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.flag || '🏁'} {r.name}
-                      </option>
-                    ))}
-                  </select>
+              <div className="space-y-4">
+                <select
+                  value={editingRaceId}
+                  onChange={(e) => setEditingRaceId(e.target.value)}
+                  className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                >
+                  {races.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      R{r.round} • {r.name}
+                    </option>
+                  ))}
+                </select>
 
-                  {scoringRace && (
-                    <button
-                      onClick={() => handleRecalculateRacePoints(scoringRace.id)}
-                      className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold"
-                    >
-                      Recalcular puntos
-                    </button>
-                  )}
-                </div>
-
-                {scoringRace && (
-                  <>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {(scoringRace.questions || []).map((q) => (
-                        <div
-                          key={q.id}
-                          className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-1.5"
-                        >
-                          <div className="flex justify-between text-xs">
-                            <span className="font-semibold text-white">{q.label}</span>
-                            <span className="text-rose-400">{q.points || 0} pts</span>
-                          </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {questionsDraft.map((q, idx) => (
+                    <div key={q.id} className="bg-[#0b0b0d] border border-zinc-800 rounded-xl p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-white">{q.label}</span>
+                        <label className="text-[11px] text-zinc-400 flex items-center gap-1">
+                          Pts:
                           <input
-                            type="text"
-                            value={scoringRace.correctAnswers?.[q.id] || ''}
-                            onChange={(e) =>
-                              handleSetCorrectAnswer(scoringRace.id, q.id, e.target.value)
-                            }
-                            placeholder="Respuesta oficial..."
-                            className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                            type="number"
+                            value={q.points}
+                            onChange={(e) => {
+                              const next = [...questionsDraft];
+                              next[idx] = { ...next[idx], points: Number(e.target.value) };
+                              setQuestionsDraft(next);
+                            }}
+                            className="w-16 bg-[#141418] border border-zinc-700 rounded px-2 py-1 text-white"
                           />
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="space-y-2">
-                      <h4 className="text-sm font-bold text-white">Participantes</h4>
-                      {predictions
-                        .filter((p) => p.raceId === scoringRace.id)
-                        .map((pred) => (
-                          <div
-                            key={pred.id}
-                            className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3"
-                          >
-                            <span className="text-sm font-medium text-white">
-                              {pred.playerName}
-                            </span>
-                            <div className="flex items-center gap-3">
-                              <span className="text-xs text-zinc-400">
-                                Calculado: <strong className="text-rose-400">{pred.points || 0}</strong>
-                              </span>
-                              <input
-                                type="number"
-                                placeholder="Manual"
-                                defaultValue={pred.manualPoints ?? ''}
-                                onBlur={(e) => handleSetManualPoints(pred.id, e.target.value)}
-                                className="w-24 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1 text-xs text-white"
-                              />
-                            </div>
-                          </div>
-                        ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {/* SUBTAB: PLANTILLA SPRINT */}
-            {adminSubTab === 'sprint' && (
-              <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
-                <div>
-                  <h3 className="text-base font-bold text-white">
-                    Plantilla fija para carreras Sprint
-                  </h3>
-                  <p className="text-xs text-zinc-400">
-                    Creá las preguntas extra que quieras aplicar cuando marques un GP como Sprint.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-                  <input
-                    type="text"
-                    placeholder="Pregunta Sprint..."
-                    value={newSprintQuestion.label}
-                    onChange={(e) =>
-                      setNewSprintQuestion({ ...newSprintQuestion, label: e.target.value })
-                    }
-                    className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white"
-                  />
-                  <select
-                    value={newSprintQuestion.type}
-                    onChange={(e) =>
-                      setNewSprintQuestion({ ...newSprintQuestion, type: e.target.value })
-                    }
-                    className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white"
-                  >
-                    <option value="multiple">Opción múltiple</option>
-                    <option value="aproximacion">Aproximación</option>
-                    <option value="positions_1_22">Posiciones 1 al 22</option>
-                  </select>
-                  <input
-                    type="number"
-                    placeholder="Puntos"
-                    value={newSprintQuestion.points}
-                    onChange={(e) =>
-                      setNewSprintQuestion({ ...newSprintQuestion, points: Number(e.target.value) })
-                    }
-                    className="bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddSprintTemplateQuestion}
-                    className="bg-amber-400 hover:bg-amber-300 text-zinc-950 rounded-xl text-xs font-bold py-2"
-                  >
-                    Agregar a plantilla
-                  </button>
-                </div>
-
-                <div className="space-y-2">
-                  {sprintTemplate.map((q) => (
-                    <div
-                      key={q.id}
-                      className="bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-2.5 flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-2">
-                        <Layers className="w-4 h-4 text-amber-400" />
-                        <span className="text-sm text-white">{q.label}</span>
-                        <span className="text-xs text-zinc-400">({q.points} pts)</span>
+                        </label>
                       </div>
-                      <button
-                        onClick={() => handleDeleteSprintTemplateQuestion(q.id)}
-                        className="text-rose-400 hover:text-rose-300"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+
+                      {q.type === 'approx' ? (
+                        <input
+                          type="number"
+                          value={resultsDraft[q.id] ?? ''}
+                          onChange={(e) =>
+                            setResultsDraft({ ...resultsDraft, [q.id]: e.target.value })
+                          }
+                          placeholder="Resultado oficial"
+                          className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-sm text-white"
+                        />
+                      ) : (
+                        <select
+                          value={resultsDraft[q.id] ?? ''}
+                          onChange={(e) =>
+                            setResultsDraft({ ...resultsDraft, [q.id]: e.target.value })
+                          }
+                          className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-sm text-white"
+                        >
+                          <option value="">Sin definir</option>
+                          {(q.options || []).map((opt) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                        </select>
+                      )}
                     </div>
                   ))}
-                  {sprintTemplate.length === 0 && (
-                    <p className="text-xs text-zinc-500 py-4 text-center">
-                      No hay preguntas en la plantilla Sprint todavía.
-                    </p>
-                  )}
                 </div>
+
+                <button
+                  onClick={handleSaveRaceConfigAndResults}
+                  className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
+                >
+                  Guardar Resultados y Puntajes
+                </button>
               </div>
             )}
 
-            {/* SUBTAB: USUARIOS */}
+            {adminSubTab === 'sprint' && (
+              <div className="space-y-3">
+                {sprintTemplate.map((sq, idx) => (
+                  <div key={sq.id} className="flex flex-wrap items-center gap-3 bg-[#0b0b0d] border border-zinc-800 rounded-lg p-3">
+                    <input
+                      type="text"
+                      value={sq.label}
+                      onChange={(e) => {
+                        const next = [...sprintTemplate];
+                        next[idx] = { ...next[idx], label: e.target.value };
+                        setSprintTemplate(next);
+                      }}
+                      className="flex-1 min-w-[180px] bg-[#141418] border border-zinc-700 rounded px-3 py-1.5 text-sm text-white"
+                    />
+                    <input
+                      type="number"
+                      value={sq.points}
+                      onChange={(e) => {
+                        const next = [...sprintTemplate];
+                        next[idx] = { ...next[idx], points: Number(e.target.value) };
+                        setSprintTemplate(next);
+                      }}
+                      className="w-20 bg-[#141418] border border-zinc-700 rounded px-2.5 py-1.5 text-sm text-white"
+                    />
+                  </div>
+                ))}
+                <button
+                  onClick={handleSaveSprintTemplate}
+                  className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
+                >
+                  Guardar Plantilla Sprint
+                </button>
+              </div>
+            )}
+
             {adminSubTab === 'users' && (
-              <div className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-zinc-950 text-zinc-400 text-xs uppercase border-b border-zinc-800">
-                    <tr>
-                      <th className="py-3 px-4">Usuario</th>
-                      <th className="py-3 px-4">Correo</th>
-                      <th className="py-3 px-4">Rol</th>
-                      <th className="py-3 px-4 text-right">Acción</th>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-zinc-800 text-zinc-400 uppercase">
+                      <th className="py-2 pr-3">Apodo</th>
+                      <th className="py-2 px-3">Email</th>
+                      <th className="py-2 px-3">Equipo</th>
+                      <th className="py-2 pl-3">Piloto</th>
                     </tr>
                   </thead>
                   <tbody>
                     {usersMeta.map((u) => (
-                      <tr key={u.id} className="border-b border-zinc-800/60 last:border-none">
-                        <td className="py-3 px-4 text-white font-medium">{u.nickname || 'Jugador'}</td>
-                        <td className="py-3 px-4 text-zinc-400">{u.email || '-'}</td>
-                        <td className="py-3 px-4 text-amber-300">{u.role || 'user'}</td>
-                        <td className="py-3 px-4 text-right">
-                          <button
-                            onClick={() => handleToggleUserRole(u.id, u.role)}
-                            className="px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs text-white"
-                          >
-                            {u.role === 'admin' ? 'Quitar Admin' : 'Hacer Admin'}
-                          </button>
-                        </td>
+                      <tr key={u.id} className="border-b border-zinc-800/60">
+                        <td className="py-2 pr-3 font-bold text-white">{u.nickname || '-'}</td>
+                        <td className="py-2 px-3">{u.email || '-'}</td>
+                        <td className="py-2 px-3">{u.favoriteTeam || '-'}</td>
+                        <td className="py-2 pl-3">{u.favoriteDriver || '-'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1742,103 +1527,94 @@ export default function App() {
 
       {/* MODAL LOGIN / REGISTRO */}
       {authModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-950 border border-zinc-800 rounded-2xl w-full max-w-md p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#141418] border border-zinc-700 border-t-4 border-t-[#E10600] rounded-xl p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white">
-                {authMode === 'login' ? 'Iniciar sesión' : 'Crear cuenta'}
+              <h3 className="text-base font-black uppercase text-white">
+                {authMode === 'login' ? 'Iniciar Sesión' : 'Crear Cuenta'} • F1UM CABA
               </h3>
               <button
                 onClick={() => setAuthModalOpen(false)}
-                className="text-zinc-400 hover:text-white text-sm"
+                className="text-xs text-zinc-400 hover:text-white"
               >
                 Cerrar
               </button>
             </div>
 
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setAuthMode('login')}
+                className={`py-2 rounded-lg text-xs font-bold ${
+                  authMode === 'login' ? 'bg-[#E10600] text-white' : 'bg-[#0b0b0d] text-zinc-400'
+                }`}
+              >
+                Ingresar
+              </button>
+              <button
+                type="button"
+                onClick={() => setAuthMode('register')}
+                className={`py-2 rounded-lg text-xs font-bold ${
+                  authMode === 'register' ? 'bg-[#E10600] text-white' : 'bg-[#0b0b0d] text-zinc-400'
+                }`}
+              >
+                Registrarse
+              </button>
+            </div>
+
             <form onSubmit={handleAuthSubmit} className="space-y-3">
-              {authMode === 'register' && (
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Correo electrónico</label>
                 <input
-                  type="text"
+                  type="email"
                   required
-                  placeholder="Tu apodo (ej: Agus)"
-                  value={authForm.nickname}
-                  onChange={(e) => setAuthForm({ ...authForm, nickname: e.target.value })}
-                  className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="daniloydante11@gmail.com"
+                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                 />
-              )}
-              <input
-                type="email"
-                required
-                placeholder="Correo electrónico"
-                value={authForm.email}
-                onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
-                className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white"
-              />
-              <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  minLength={6}
-                  placeholder="Contraseña"
-                  value={authForm.password}
-                  onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
-                  className="w-full bg-zinc-900 border border-zinc-700 rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-white"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
-                  className="text-zinc-400 hover:text-white absolute right-3 top-2.5"
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
+              </div>
+
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Contraseña</label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={passwordInput}
+                    onChange={(e) => setPasswordInput(e.target.value)}
+                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 pr-10 text-sm text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+                    aria-label="Mostrar u ocultar contraseña"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               {authError && (
-                <p className="text-xs text-rose-400 bg-rose-950/50 border border-rose-800 rounded-xl px-3 py-2">
-                  {authError}
-                </p>
+                <div className="text-xs text-red-400 flex items-center gap-1.5">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{authError}</span>
+                </div>
               )}
 
               <button
                 type="submit"
                 disabled={authBusy}
-                className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-semibold text-sm"
+                className="w-full py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold disabled:opacity-50"
               >
                 {authBusy
                   ? 'Procesando...'
                   : authMode === 'login'
-                    ? 'Ingresar'
-                    : 'Registrarme'}
+                  ? 'Entrar a F1UM CABA'
+                  : 'Registrarme'}
               </button>
             </form>
-
-            <div className="text-center text-xs text-zinc-400">
-              {authMode === 'login' ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthMode('register');
-                    setAuthError('');
-                  }}
-                  className="hover:text-white underline"
-                >
-                  ¿No tenés cuenta? Registrate
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthMode('login');
-                    setAuthError('');
-                  }}
-                  className="hover:text-white underline"
-                >
-                  ¿Ya tenés cuenta? Iniciá sesión
-                </button>
-              )}
-            </div>
           </div>
         </div>
       )}
