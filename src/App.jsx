@@ -1067,6 +1067,30 @@ export default function App() {
     }
   };
 
+  const handleSyncQuestionsToAllRaces = async () => {
+    if (!isAdmin) return;
+    if (races.length === 0) {
+      notifyAdmin('No hay GPs creados para actualizar.');
+      return;
+    }
+    try {
+      const batch = writeBatch(db);
+      races.forEach((r) => {
+        const merged = mergeWithDefaultQuestions(r.questions, DEFAULT_QUESTIONS);
+        batch.set(
+          doc(db, 'artifacts', appId, 'public', 'data', 'races', r.id),
+          { questions: merged },
+          { merge: true }
+        );
+      });
+      await batch.commit();
+      notifyAdmin(`Preguntas fijas aplicadas a los ${races.length} GPs.`);
+    } catch (err) {
+      console.error(err);
+      notifyAdmin('Error sincronizando preguntas fijas.');
+    }
+  };
+
   const handleSaveRaceSchedule = async () => {
     if (!isAdmin || !scheduleEditorRaceId) return;
     const cleanName = (scheduleDraft.name || '').trim();
