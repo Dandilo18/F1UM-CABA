@@ -369,6 +369,26 @@ const buildWeekendLabel = (startIso, endIso) => {
 // LOGO OFICIAL DEL REPO (/f1-logo.jpg) CON FALLBACK
 // ============================================================================
 function F1BrandLogo() {
+  const [imgError, setImgError] = useState(false);
+
+  if (imgError) {
+    return (
+      <div className="w-10 h-10 rounded-lg bg-[#E10600] flex items-center justify-center font-black italic text-white text-sm tracking-tighter shrink-0">
+        F1
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src="/f1-logo.jpg"
+      alt="F1UM CABA"
+      onError={() => setImgError(true)}
+      className="w-10 h-10 rounded-lg object-cover border border-zinc-700 shrink-0 bg-zinc-900"
+    />
+  );
+}
+
 const calculateRaceScore = (race, answers = {}, sprintAnswers = {}) => {
   if (!race) return 0;
   let total = 0;
