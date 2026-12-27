@@ -105,29 +105,30 @@ const TEAMS_2027 = [
   'Cadillac',
 ];
 
+// Lista completa de países / circuitos del calendario 2027 para banderas
 const COUNTRY_FLAG_OPTIONS = [
-  { code: 'BH', label: 'Bahréin' },
-  { code: 'AU', label: 'Australia' },
-  { code: 'CN', label: 'China' },
-  { code: 'JP', label: 'Japón' },
-  { code: 'SA', label: 'Arabia Saudita' },
-  { code: 'US', label: 'Estados Unidos' },
-  { code: 'IT', label: 'Italia' },
-  { code: 'MC', label: 'Mónaco' },
-  { code: 'ES', label: 'España' },
-  { code: 'CA', label: 'Canadá' },
-  { code: 'AT', label: 'Austria' },
-  { code: 'GB', label: 'Reino Unido' },
-  { code: 'BE', label: 'Bélgica' },
-  { code: 'HU', label: 'Hungría' },
-  { code: 'NL', label: 'Países Bajos' },
-  { code: 'AZ', label: 'Azerbaiyán' },
-  { code: 'SG', label: 'Singapur' },
-  { code: 'MX', label: 'México' },
-  { code: 'BR', label: 'Brasil' },
-  { code: 'QA', label: 'Qatar' },
-  { code: 'AE', label: 'Abu Dabi' },
-  { code: 'AR', label: 'Argentina' },
+  { code: 'BH', label: 'Baréin (Sakhir)' },
+  { code: 'SA', label: 'Arabia Saudita (Yeda)' },
+  { code: 'AU', label: 'Australia (Melbourne)' },
+  { code: 'JP', label: 'Japón (Suzuka)' },
+  { code: 'CN', label: 'China (Shanghái)' },
+  { code: 'US', label: 'Estados Unidos (Miami, Austin y Las Vegas)' },
+  { code: 'CA', label: 'Canadá (Montreal)' },
+  { code: 'MC', label: 'Mónaco (Montecarlo)' },
+  { code: 'PT', label: 'Portugal (Portimão)' },
+  { code: 'GB', label: 'Reino Unido / Gran Bretaña (Silverstone)' },
+  { code: 'AT', label: 'Austria (Spielberg)' },
+  { code: 'BE', label: 'Bélgica (Spa-Francorchamps)' },
+  { code: 'HU', label: 'Hungría (Budapest)' },
+  { code: 'IT', label: 'Italia (Monza)' },
+  { code: 'ES', label: 'España (Madrid)' },
+  { code: 'AZ', label: 'Azerbaiyán (Bakú)' },
+  { code: 'TR', label: 'Turquía (Estambul)' },
+  { code: 'SG', label: 'Singapur (Singapur)' },
+  { code: 'MX', label: 'México (Ciudad de México)' },
+  { code: 'BR', label: 'Brasil (São Paulo)' },
+  { code: 'QA', label: 'Qatar (Lusail)' },
+  { code: 'AE', label: 'Emiratos Árabes Unidos / Abu Dabi (Yas Marina)' },
 ];
 
 const normalizeCountryCode = (value) => {
@@ -188,26 +189,8 @@ const DRIVERS_2027 = [
   'Sergio Pérez',
 ];
 
-// Solo Bahréin por defecto (las demás carreras las agregás vos como Admin)
-const CALENDAR_2027 = [
-  {
-    id: 'gp-01',
-    round: 1,
-    name: 'GP de Bahréin',
-    circuit: 'Sakhir',
-    date: '2027-03-14',
-    weekendLabel: '12 al 14 de marzo',
-    flag: 'BH',
-    hasSprint: true,
-    sessions: [
-      { name: 'Práctica 1', day: '12 de marzo', time: '8:30' },
-      { name: 'Sprint Qualy', day: '12 de marzo', time: '12:30' },
-      { name: 'Sprint', day: '13 de marzo', time: '9:00' },
-      { name: 'Qualy', day: '13 de marzo', time: '13:00' },
-      { name: 'Carrera', day: '14 de marzo', time: '12:00' },
-    ],
-  },
-];
+// Sin carrera precargada de Bahréin (las carreras se cargan y gestionan desde Firestore/Admin)
+const CALENDAR_2027 = [];
 
 const DEFAULT_QUESTIONS = [
   { id: 'pole', label: 'Pole Position', type: 'driver', points: 5, options: DRIVERS_2027 },
@@ -276,8 +259,8 @@ export default function App() {
   const [sprintTemplate, setSprintTemplate] = useState(DEFAULT_SPRINT_QUESTIONS);
 
   // Selección activa de carrera
-  const [selectedRaceId, setSelectedRaceId] = useState('gp-01');
-  const [selectedRankingRaceId, setSelectedRankingRaceId] = useState('gp-01');
+  const [selectedRaceId, setSelectedRaceId] = useState('');
+  const [selectedRankingRaceId, setSelectedRankingRaceId] = useState('');
   const [pickDraft, setPickDraft] = useState({});
   const [sprintDraft, setSprintDraft] = useState({});
   const [saveBanner, setSaveBanner] = useState('');
@@ -308,18 +291,18 @@ export default function App() {
     hasSprint: false,
     locked: false,
   });
-  const [editingRaceId, setEditingRaceId] = useState('gp-01');
+  const [editingRaceId, setEditingRaceId] = useState('');
   const [resultsDraft, setResultsDraft] = useState({});
   const [questionsDraft, setQuestionsDraft] = useState(DEFAULT_QUESTIONS);
   const [adminToast, setAdminToast] = useState('');
-  const [expandedCalendarRaceId, setExpandedCalendarRaceId] = useState('gp-01');
-  const [scheduleEditorRaceId, setScheduleEditorRaceId] = useState('gp-01');
+  const [expandedCalendarRaceId, setExpandedCalendarRaceId] = useState('');
+  const [scheduleEditorRaceId, setScheduleEditorRaceId] = useState('');
   const [scheduleDraft, setScheduleDraft] = useState({
-    date: '2027-03-14',
+    date: '',
     flag: 'BH',
-    weekendLabel: '12 al 14 de marzo',
-    hasSprint: true,
-    sessions: CALENDAR_2027[0].sessions,
+    weekendLabel: '',
+    hasSprint: false,
+    sessions: [],
   });
 
   const isAdmin = useMemo(
@@ -370,22 +353,16 @@ export default function App() {
     const unsubRaces = onSnapshot(
       racesRef,
       (snap) => {
-        const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((r) => r.id !== 'gp-01');
+        list.sort((a, b) => (a.round || 99) - (b.round || 99));
+        setRaces(list);
         if (list.length === 0) {
-          const seeded = CALENDAR_2027.map((r) => ({
-            ...r,
-            locked: false,
-            questions: DEFAULT_QUESTIONS,
-            results: {},
-            sprintResults: {},
-          }));
-          setRaces(seeded);
-          setSelectedRaceId((prev) => prev || seeded[0].id);
-          setSelectedRankingRaceId((prev) => prev || seeded[0].id);
-          setEditingRaceId((prev) => prev || seeded[0].id);
+          setSelectedRaceId('');
+          setSelectedRankingRaceId('');
+          setEditingRaceId('');
         } else {
-          list.sort((a, b) => (a.round || 99) - (b.round || 99));
-          setRaces(list);
           setSelectedRaceId((prev) => (list.some((r) => r.id === prev) ? prev : list[0].id));
           setSelectedRankingRaceId((prev) =>
             list.some((r) => r.id === prev) ? prev : list[0].id
@@ -395,14 +372,7 @@ export default function App() {
       },
       (err) => {
         console.error('Error leyendo races:', err);
-        const fallback = CALENDAR_2027.map((r) => ({
-          ...r,
-          locked: false,
-          questions: DEFAULT_QUESTIONS,
-          results: {},
-          sprintResults: {},
-        }));
-        setRaces(fallback);
+        setRaces([]);
       }
     );
 
@@ -714,37 +684,23 @@ export default function App() {
     setTimeout(() => setAdminToast(''), 3500);
   };
 
+  // Borra gp-01 (Bahréin inicial) y cualquier carrera no deseada en Firestore
   const handleKeepOnlyBahrain = async () => {
     if (!isAdmin) return;
     try {
       const batch = writeBatch(db);
-      const bahrainRef = doc(db, 'artifacts', appId, 'public', 'data', 'races', 'gp-01');
-      batch.set(
-        bahrainRef,
-        {
-          ...CALENDAR_2027[0],
-          locked: false,
-          questions: DEFAULT_QUESTIONS,
-          results: {},
-          sprintResults: {},
-        },
-        { merge: true }
-      );
-
+      batch.delete(doc(db, 'artifacts', appId, 'public', 'data', 'races', 'gp-01'));
       races.forEach((r) => {
-        if (r.id !== 'gp-01') {
-          batch.delete(doc(db, 'artifacts', appId, 'public', 'data', 'races', r.id));
-        }
+        batch.delete(doc(db, 'artifacts', appId, 'public', 'data', 'races', r.id));
       });
-
       await batch.commit();
-      setScheduleEditorRaceId('gp-01');
-      setSelectedRaceId('gp-01');
-      setSelectedRankingRaceId('gp-01');
-      notifyAdmin('Listo: se borraron todas las demás carreras y quedó solo Bahréin.');
+      setScheduleEditorRaceId('');
+      setSelectedRaceId('');
+      setSelectedRankingRaceId('');
+      notifyAdmin('Listo: se eliminó la carrera inicial de Bahréin de Firestore.');
     } catch (err) {
       console.error(err);
-      notifyAdmin('Error al limpiar carreras.');
+      notifyAdmin('Error al borrar carrera de Bahréin.');
     }
   };
 
@@ -1542,6 +1498,11 @@ export default function App() {
                 </div>
               );
             })}
+            {races.length === 0 && (
+              <div className="col-span-full bg-[#141418] border border-zinc-800 rounded-xl p-8 text-center text-sm text-zinc-400">
+                No hay carreras cargadas en Firestore. Creá un Gran Premio desde el panel Admin.
+              </div>
+            )}
           </div>
         )}
 
@@ -1644,7 +1605,7 @@ export default function App() {
                     onClick={handleKeepOnlyBahrain}
                     className="px-4 py-2 rounded-lg bg-red-950 hover:bg-red-900 border border-red-700 text-xs font-bold text-red-200"
                   >
-                    Borrar todas las demás y dejar solo Bahréin
+                    Borrar carrera inicial de Bahréin en Firestore
                   </button>
                 </div>
 
