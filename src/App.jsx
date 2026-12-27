@@ -1570,7 +1570,7 @@ export default function App() {
                   required
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="daniloydante11@gmail.com"
+                  placeholder=""
                   className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                 />
               </div>
