@@ -208,6 +208,31 @@ const DEFAULT_SPRINT_QUESTIONS = [
   { id: 'sprint_p3', label: 'Sprint P3', type: 'driver', points: 2, options: DRIVERS_2027 },
 ];
 
+const NORMAL_SESSION_NAMES = [
+  'Práctica Libre 1',
+  'Práctica Libre 2',
+  'Práctica Libre 3',
+  'Clasificación',
+  'Carrera',
+];
+
+const SPRINT_SESSION_NAMES = [
+  'Práctica Libre 1',
+  'Clasificacion Sprint',
+  'Carrera Sprint',
+  'Clasificación',
+  'Carrera',
+];
+
+const applySessionTemplate = (hasSprint, existingSessions = []) => {
+  const names = hasSprint ? SPRINT_SESSION_NAMES : NORMAL_SESSION_NAMES;
+  return names.map((name, idx) => ({
+    name,
+    day: existingSessions[idx]?.day || '',
+    time: existingSessions[idx]?.time || '',
+  }));
+};
+
 // ============================================================================
 // LOGO OFICIAL DEL REPO (/f1-logo.jpg) CON FALLBACK
 // ============================================================================
@@ -483,14 +508,16 @@ export default function App() {
   useEffect(() => {
     const r = races.find((item) => item.id === scheduleEditorRaceId) || races[0];
     if (!r) return;
+    const hasSprint = Boolean(r.hasSprint);
+    const existingSessions = Array.isArray(r.sessions) ? r.sessions : [];
     setScheduleDraft({
       name: r.name || '',
       circuit: r.circuit || '',
       date: r.date || '',
       flag: normalizeCountryCode(r.flag) || r.flag || '🏁',
       weekendLabel: r.weekendLabel || r.date || '',
-      hasSprint: Boolean(r.hasSprint),
-      sessions: Array.isArray(r.sessions) ? r.sessions : [],
+      hasSprint,
+      sessions: applySessionTemplate(hasSprint, existingSessions),
     });
   }, [scheduleEditorRaceId, races]);
 
@@ -499,14 +526,16 @@ export default function App() {
     setScheduleEditorRaceId(raceId);
     const r = races.find((item) => item.id === raceId);
     if (r) {
+      const hasSprint = Boolean(r.hasSprint);
+      const existingSessions = Array.isArray(r.sessions) ? r.sessions : [];
       setScheduleDraft({
         name: r.name || '',
         circuit: r.circuit || '',
         date: r.date || '',
         flag: normalizeCountryCode(r.flag) || r.flag || '🏁',
         weekendLabel: r.weekendLabel || r.date || '',
-        hasSprint: Boolean(r.hasSprint),
-        sessions: Array.isArray(r.sessions) ? r.sessions : [],
+        hasSprint,
+        sessions: applySessionTemplate(hasSprint, existingSessions),
       });
     }
     const el = document.getElementById('admin-race-editor');
@@ -1634,7 +1663,7 @@ export default function App() {
                               flag: '🏁',
                               weekendLabel: '',
                               hasSprint: false,
-                              sessions: [],
+                              sessions: applySessionTemplate(false),
                             });
                           }}
                           className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-amber-300 flex items-center gap-1"
@@ -1712,9 +1741,14 @@ export default function App() {
                         <input
                           type="checkbox"
                           checked={Boolean(scheduleDraft.hasSprint)}
-                          onChange={(e) =>
-                            setScheduleDraft({ ...scheduleDraft, hasSprint: e.target.checked })
-                          }
+                          onChange={(e) => {
+                            const nextSprint = e.target.checked;
+                            setScheduleDraft((prev) => ({
+                              ...prev,
+                              hasSprint: nextSprint,
+                              sessions: applySessionTemplate(nextSprint, prev.sessions),
+                            }));
+                          }}
                           className="accent-amber-400"
                         />
                         Formato Sprint (cartel amarillo)
