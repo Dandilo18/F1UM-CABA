@@ -790,17 +790,17 @@ export default function App() {
       const pickId = `${user.uid}_${selectedRace.id}`;
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'picks', pickId),
-    const unsubSprint = onSnapshot(
-      configRef,
-      (snap) => {
-        if (snap.exists() && Array.isArray(snap.data().questions)) {
-          setSprintTemplate(
-            mergeWithDefaultQuestions(snap.data().questions, DEFAULT_SPRINT_QUESTIONS)
-          );
-        }
-      },
-      (err) => console.error('Error leyendo sprint config:', err)
-    );
+        {
+          id: pickId,
+          raceId: selectedRace.id,
+          userId: user.uid,
+          email: (user.email || '').toLowerCase(),
+          answers: pickDraft,
+          sprintAnswers: sprintDraft,
+          updatedAt: Date.now(),
+        },
+        { merge: true }
+      );
       setSaveBanner('¡Prode guardado en F1UM CABA!');
       setTimeout(() => setSaveBanner(''), 3000);
     } catch (err) {
