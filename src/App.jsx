@@ -105,6 +105,64 @@ const TEAMS_2027 = [
   'Cadillac',
 ];
 
+const COUNTRY_FLAG_OPTIONS = [
+  { code: 'BH', label: 'Bahréin' },
+  { code: 'AU', label: 'Australia' },
+  { code: 'CN', label: 'China' },
+  { code: 'JP', label: 'Japón' },
+  { code: 'SA', label: 'Arabia Saudita' },
+  { code: 'US', label: 'Estados Unidos' },
+  { code: 'IT', label: 'Italia' },
+  { code: 'MC', label: 'Mónaco' },
+  { code: 'ES', label: 'España' },
+  { code: 'CA', label: 'Canadá' },
+  { code: 'AT', label: 'Austria' },
+  { code: 'GB', label: 'Reino Unido' },
+  { code: 'BE', label: 'Bélgica' },
+  { code: 'HU', label: 'Hungría' },
+  { code: 'NL', label: 'Países Bajos' },
+  { code: 'AZ', label: 'Azerbaiyán' },
+  { code: 'SG', label: 'Singapur' },
+  { code: 'MX', label: 'México' },
+  { code: 'BR', label: 'Brasil' },
+  { code: 'QA', label: 'Qatar' },
+  { code: 'AE', label: 'Abu Dabi' },
+  { code: 'AR', label: 'Argentina' },
+];
+
+const normalizeCountryCode = (value) => {
+  const raw = String(value || '').trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(raw)) return raw;
+  const letters = Array.from(raw)
+    .map((ch) => ch.codePointAt(0))
+    .filter((cp) => cp >= 0x1f1e6 && cp <= 0x1f1ff)
+    .map((cp) => String.fromCharCode(65 + (cp - 0x1f1e6)))
+    .join('');
+  return letters.length === 2 ? letters : '';
+};
+
+function CountryFlag({ codeOrEmoji, className = 'w-7 h-5' }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const code = normalizeCountryCode(codeOrEmoji);
+
+  if (!code || imgFailed) {
+    return (
+      <span className="text-xl leading-none select-none" aria-hidden="true">
+        🏁
+      </span>
+    );
+  }
+
+  return (
+    <img
+      src={`https://flagcdn.com/w80/${code.toLowerCase()}.png`}
+      alt={`Bandera ${code}`}
+      onError={() => setImgFailed(true)}
+      className={`${className} rounded-[3px] object-cover border border-zinc-700/80 shrink-0 bg-zinc-900`}
+    />
+  );
+}
+
 const DRIVERS_2027 = [
   'Kimi Antonelli',
   'George Russell',
@@ -139,7 +197,7 @@ const CALENDAR_2027 = [
     circuit: 'Sakhir',
     date: '2027-03-14',
     weekendLabel: '12 al 14 de marzo',
-    flag: '🇧🇭',
+    flag: 'BH',
     hasSprint: true,
     sessions: [
       { name: 'Práctica 1', day: '12 de marzo', time: '8:30' },
@@ -202,7 +260,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('standings');
   const [adminSubTab, setAdminSubTab] = useState('races');
 
-  // Auth Modal
+  // Auth
   const [authMode, setAuthMode] = useState('login');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
@@ -258,7 +316,7 @@ export default function App() {
   const [scheduleEditorRaceId, setScheduleEditorRaceId] = useState('gp-01');
   const [scheduleDraft, setScheduleDraft] = useState({
     date: '2027-03-14',
-    flag: '🇧🇭',
+    flag: 'BH',
     weekendLabel: '12 al 14 de marzo',
     hasSprint: true,
     sessions: CALENDAR_2027[0].sessions,
@@ -269,7 +327,6 @@ export default function App() {
     [user]
   );
 
-  // Título de pestaña en navegador
   useEffect(() => {
     document.title = 'F1UM CABA';
   }, []);
@@ -456,14 +513,13 @@ export default function App() {
     if (!r) return;
     setScheduleDraft({
       date: r.date || '',
-      flag: r.flag || '🏁',
+      flag: normalizeCountryCode(r.flag) || r.flag || '🏁',
       weekendLabel: r.weekendLabel || r.date || '',
       hasSprint: Boolean(r.hasSprint),
       sessions: Array.isArray(r.sessions) ? r.sessions : [],
     });
   }, [scheduleEditorRaceId, races]);
 
-  // Cálculo de puntaje por carrera
   const calculateRaceScore = (race, answers = {}, sprintAnswers = {}) => {
     if (!race || !race.results) return 0;
     let total = 0;
@@ -551,7 +607,6 @@ export default function App() {
     [races, selectedRankingRaceId]
   );
 
-  // Acciones Auth
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
@@ -563,7 +618,6 @@ export default function App() {
       } else {
         await createUserWithEmailAndPassword(auth, cleanEmail, passwordInput);
       }
-      setAuthModalOpen(false);
       setPasswordInput('');
     } catch (err) {
       setAuthError(err?.message || 'Error de autenticación.');
@@ -581,15 +635,9 @@ export default function App() {
     }
   };
 
-  // Acciones Jugador
   const handleSavePick = async (e) => {
     e.preventDefault();
-    if (!user || user.isAnonymous) {
-      setAuthMode('login');
-      setAuthModalOpen(true);
-      return;
-    }
-    if (!selectedRace) return;
+    if (!user || user.isAnonymous || !selectedRace) return;
     if (selectedRace.locked) {
       setSaveBanner('Esta carrera está bloqueada por administración.');
       return;
@@ -619,11 +667,7 @@ export default function App() {
 
   const handleSavePreseason = async (e) => {
     e.preventDefault();
-    if (!user || user.isAnonymous) {
-      setAuthMode('login');
-      setAuthModalOpen(true);
-      return;
-    }
+    if (!user || user.isAnonymous) return;
     try {
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'preseason', user.uid),
@@ -644,11 +688,7 @@ export default function App() {
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    if (!user || user.isAnonymous) {
-      setAuthMode('login');
-      setAuthModalOpen(true);
-      return;
-    }
+    if (!user || user.isAnonymous) return;
     try {
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid),
@@ -669,13 +709,11 @@ export default function App() {
     }
   };
 
-  // Acciones Admin
   const notifyAdmin = (msg) => {
     setAdminToast(msg);
     setTimeout(() => setAdminToast(''), 3500);
   };
 
-  // Deja SOLO Bahréin en Firestore (borra las demás carreras)
   const handleKeepOnlyBahrain = async () => {
     if (!isAdmin) return;
     try {
@@ -1421,7 +1459,7 @@ export default function App() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {races.map((r) => {
               const isExpanded = expandedCalendarRaceId === r.id;
-              const flagEmoji = r.flag || '🏁';
+              const flagValue = r.flag || '🏁';
               const weekendLabel = r.weekendLabel || r.date;
               const hasSprint = Boolean(r.hasSprint);
               const sessions = Array.isArray(r.sessions) ? r.sessions : [];
@@ -1434,9 +1472,7 @@ export default function App() {
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-2xl leading-none shrink-0 select-none" aria-hidden="true">
-                          {flagEmoji}
-                        </span>
+                        <CountryFlag codeOrEmoji={flagValue} className="w-8 h-5" />
                         <div className="min-w-0">
                           <span className="block font-black text-[10px] text-[#E10600] uppercase">
                             Ronda {r.round}
@@ -1648,12 +1684,18 @@ export default function App() {
                     </div>
                     <div>
                       <label className="block text-[11px] text-zinc-400 mb-1">Bandera</label>
-                      <input
-                        type="text"
-                        value={scheduleDraft.flag}
+                      <select
+                        value={normalizeCountryCode(scheduleDraft.flag) || '🏁'}
                         onChange={(e) => setScheduleDraft({ ...scheduleDraft, flag: e.target.value })}
                         className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                      />
+                      >
+                        <option value="🏁">Bandera a cuadros (🏁)</option>
+                        {COUNTRY_FLAG_OPTIONS.map((opt) => (
+                          <option key={opt.code} value={opt.code}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     <div>
                       <label className="block text-[11px] text-zinc-400 mb-1">
@@ -1815,7 +1857,10 @@ export default function App() {
                     >
                       <div>
                         <span className="font-bold text-white">
-                          {r.flag || '🏁'} R{r.round} • {r.name}
+                          <span className="inline-flex items-center align-middle mr-1.5">
+                            <CountryFlag codeOrEmoji={r.flag || '🏁'} className="w-5 h-3.5" />
+                          </span>
+                          R{r.round} • {r.name}
                         </span>
                         <span className="text-zinc-400 ml-2">{r.weekendLabel || r.date}</span>
                       </div>
