@@ -285,9 +285,41 @@ export default function App() {
     hasSprint: true,
     sessions: [],
   });
+
+  const isAdmin = useMemo(
+    () => Boolean(user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase())),
+    [user]
+  );
+
+  // Título de pestaña en navegador
+  useEffect(() => {
+    document.title = 'F1UM CABA';
+  }, []);
+
+  // Persistencia y listener de sesión
+  useEffect(() => {
+    let unsubscribeAuth = () => {};
+    let active = true;
+
+    (async () => {
+      try {
+        await setPersistence(auth, browserLocalPersistence);
+      } catch (err) {
+        console.error('Error configurando persistencia auth:', err);
+      }
+
+      if (!active) return;
+      unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+        if (!active) return;
+        setUser(currentUser);
+        setLoading(false);
+      });
     })();
 
-    return () => unsubscribeAuth();
+    return () => {
+      active = false;
+      unsubscribeAuth();
+    };
   }, []);
 
   // Suscripciones Firestore
@@ -457,6 +489,20 @@ export default function App() {
         : [],
     });
   }, [scheduleEditorRaceId, races]);
+
+  // Cálculo de puntaje por carrera
+  const calculateRaceScore = (race, answers = {}, sprintAnswers = {}) => {
+    if (!race || !race.results) return 0;
+    let total = 0;
+    const questions = Array.isArray(race.questions) ? race.questions : DEFAULT_QUESTIONS;
+
+    for (const q of questions) {
+      const userAns = answers[q.id];
+      const officialAns = race.results[q.id];
+      if (officialAns === undefined || officialAns === '' || userAns === undefined || userAns === '') {
+        continue;
+      }
+      if (q.type === 'approx') {
         const diff = Math.abs(Number(userAns) - Number(officialAns));
         if (diff === 0) total += Number(q.points || 0);
         else if (diff === 1) total += Math.max(1, Math.round(Number(q.points || 0) * 0.6));
@@ -777,6 +823,7 @@ export default function App() {
       notifyAdmin('Error guardando sesiones del GP.');
     }
   };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0b0b0d] text-white flex items-center justify-center">
@@ -971,38 +1018,21 @@ export default function App() {
           </nav>
 
           <div className="flex items-center gap-2">
-            {user && !user.isAnonymous ? (
-              <>
-                <span className="hidden md:inline text-xs text-zinc-300 bg-[#141418] border border-zinc-800 px-2.5 py-1.5 rounded-lg">
-                  {currentUserMeta?.nickname || user.email}
-                </span>
-                <button
-                  onClick={handleLogout}
-                  className="px-3 py-1.5 rounded-lg bg-[#141418] hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold flex items-center gap-1.5"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  Salir
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={() => {
-                  setAuthMode('login');
-                  setAuthError('');
-                  setAuthModalOpen(true);
-                }}
-                className="px-3.5 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold flex items-center gap-1.5"
-              >
-                <LogIn className="w-4 h-4" />
-                Ingresar
-              </button>
-            )}
+            <span className="hidden md:inline text-xs text-zinc-300 bg-[#141418] border border-zinc-800 px-2.5 py-1.5 rounded-lg">
+              {currentUserMeta?.nickname || user.email}
+            </span>
+            <button
+              onClick={handleLogout}
+              className="px-3 py-1.5 rounded-lg bg-[#141418] hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold flex items-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Salir
+            </button>
           </div>
         </div>
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
-        {/* ================= MIS PRODES ================= */}
         {activeTab === 'prode' && (
           <div className="space-y-6">
             <div className="bg-[#141418] border border-zinc-800 border-l-4 border-l-[#E10600] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
@@ -1057,18 +1087,12 @@ export default function App() {
                       <div
                         key={q.id}
                         className={`rounded-xl p-3.5 bg-[#0b0b0d] ${
-                          isApprox
-                            ? 'border-2 border-amber-400'
-                            : 'border border-zinc-800'
+                          isApprox ? 'border-2 border-amber-400' : 'border border-zinc-800'
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1.5">
-                          <label className="text-xs font-bold text-white">
-                            {q.label}
-                          </label>
-                          <span className="text-[11px] font-bold text-[#E10600]">
-                            +{q.points} pts
-                          </span>
+                          <label className="text-xs font-bold text-white">{q.label}</label>
+                          <span className="text-[11px] font-bold text-[#E10600]">+{q.points} pts</span>
                         </div>
 
                         {q.type === 'approx' ? (
@@ -1078,9 +1102,7 @@ export default function App() {
                             max="24"
                             disabled={selectedRace.locked}
                             value={pickDraft[q.id] ?? ''}
-                            onChange={(e) =>
-                              setPickDraft({ ...pickDraft, [q.id]: e.target.value })
-                            }
+                            onChange={(e) => setPickDraft({ ...pickDraft, [q.id]: e.target.value })}
                             placeholder="Ej: 3"
                             className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                           />
@@ -1088,9 +1110,7 @@ export default function App() {
                           <select
                             disabled={selectedRace.locked}
                             value={pickDraft[q.id] ?? ''}
-                            onChange={(e) =>
-                              setPickDraft({ ...pickDraft, [q.id]: e.target.value })
-                            }
+                            onChange={(e) => setPickDraft({ ...pickDraft, [q.id]: e.target.value })}
                             className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                           >
                             <option value="">Seleccionar...</option>
@@ -1121,9 +1141,7 @@ export default function App() {
                           <select
                             disabled={selectedRace.locked}
                             value={sprintDraft[sq.id] ?? ''}
-                            onChange={(e) =>
-                              setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value })
-                            }
+                            onChange={(e) => setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value })}
                             className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white"
                           >
                             <option value="">Seleccionar...</option>
@@ -1157,7 +1175,6 @@ export default function App() {
               </form>
             )}
 
-            {/* PRODES DE PRETEMPORADA */}
             <section className="bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-4">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-[#E10600]" />
@@ -1166,7 +1183,7 @@ export default function App() {
                     Prodes de Pretemporada 2027
                   </h3>
                   <p className="text-xs text-zinc-400">
-                    Pronósticos generales de campeonato, separada de la tabla de carreras.
+                    Pronósticos generales de campeonato, separados de la tabla de carreras.
                   </p>
                 </div>
               </div>
@@ -1176,9 +1193,7 @@ export default function App() {
                   <label className="block text-xs text-zinc-400 mb-1">Campeón de Pilotos</label>
                   <select
                     value={preseasonDraft.championDriver}
-                    onChange={(e) =>
-                      setPreseasonDraft({ ...preseasonDraft, championDriver: e.target.value })
-                    }
+                    onChange={(e) => setPreseasonDraft({ ...preseasonDraft, championDriver: e.target.value })}
                     className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                   >
                     {DRIVERS_2027.map((d) => (
@@ -1190,9 +1205,7 @@ export default function App() {
                   <label className="block text-xs text-zinc-400 mb-1">Campeón de Constructores</label>
                   <select
                     value={preseasonDraft.championTeam}
-                    onChange={(e) =>
-                      setPreseasonDraft({ ...preseasonDraft, championTeam: e.target.value })
-                    }
+                    onChange={(e) => setPreseasonDraft({ ...preseasonDraft, championTeam: e.target.value })}
                     className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                   >
                     {TEAMS_2027.map((t) => (
@@ -1204,9 +1217,7 @@ export default function App() {
                   <label className="block text-xs text-zinc-400 mb-1">Mayor Sorpresa</label>
                   <select
                     value={preseasonDraft.biggestSurprise}
-                    onChange={(e) =>
-                      setPreseasonDraft({ ...preseasonDraft, biggestSurprise: e.target.value })
-                    }
+                    onChange={(e) => setPreseasonDraft({ ...preseasonDraft, biggestSurprise: e.target.value })}
                     className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                   >
                     {TEAMS_2027.map((t) => (
@@ -1265,18 +1276,13 @@ export default function App() {
           </div>
         )}
 
-        {/* ================= POSICIONES ================= */}
         {activeTab === 'standings' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <section className="lg:col-span-5 lg:sticky lg:top-24 bg-[#141418] border border-zinc-800 border-l-4 border-l-[#E10600] rounded-xl p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-base font-black uppercase text-white">
-                    Tabla General
-                  </h2>
-                  <p className="text-xs text-zinc-400">
-                    Acumulado fijo de todas las carreras
-                  </p>
+                  <h2 className="text-base font-black uppercase text-white">Tabla General</h2>
+                  <p className="text-xs text-zinc-400">Acumulado fijo de todas las carreras</p>
                 </div>
                 <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-300">
                   {standings.length} jugadores
@@ -1299,16 +1305,10 @@ export default function App() {
                         <td className="py-2.5 pr-2 font-black text-[#E10600]">{idx + 1}</td>
                         <td className="py-2.5 px-2 font-bold text-white">
                           <div>{row.nickname}</div>
-                          <div className="text-[10px] text-zinc-400 sm:hidden">
-                            {row.favoriteTeam}
-                          </div>
+                          <div className="text-[10px] text-zinc-400 sm:hidden">{row.favoriteTeam}</div>
                         </td>
-                        <td className="py-2.5 px-2 text-zinc-300 hidden sm:table-cell">
-                          {row.favoriteTeam}
-                        </td>
-                        <td className="py-2.5 pl-2 text-right font-black text-white">
-                          {row.points}
-                        </td>
+                        <td className="py-2.5 px-2 text-zinc-300 hidden sm:table-cell">{row.favoriteTeam}</td>
+                        <td className="py-2.5 pl-2 text-right font-black text-white">{row.points}</td>
                       </tr>
                     ))}
                     {standings.length === 0 && (
@@ -1326,12 +1326,8 @@ export default function App() {
             <section className="lg:col-span-7 bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
                 <div>
-                  <h2 className="text-base font-black uppercase text-white">
-                    Ranking por Carrera
-                  </h2>
-                  <p className="text-xs text-zinc-400">
-                    Revisá el resultado de cualquier fecha pasada o actual
-                  </p>
+                  <h2 className="text-base font-black uppercase text-white">Ranking por Carrera</h2>
+                  <p className="text-xs text-zinc-400">Revisá el resultado de cualquier fecha pasada o actual</p>
                 </div>
                 <select
                   value={selectedRankingRaceId}
@@ -1349,17 +1345,11 @@ export default function App() {
               {raceStandings.length > 0 && (
                 <div className="grid grid-cols-3 gap-2.5 sm:gap-4 items-end pt-2 pb-1">
                   <div className="order-1 bg-gradient-to-b from-zinc-300/20 to-[#0b0b0d] border border-zinc-300/60 rounded-xl p-3 text-center h-32 sm:h-36 flex flex-col justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-zinc-200">
-                      2° Plata
-                    </span>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-zinc-200">2° Plata</span>
                     {raceStandings[1] ? (
                       <>
-                        <div className="font-black text-xs sm:text-sm text-white truncate">
-                          {raceStandings[1].nickname}
-                        </div>
-                        <div className="text-base sm:text-lg font-black text-zinc-200">
-                          {raceStandings[1].points} pts
-                        </div>
+                        <div className="font-black text-xs sm:text-sm text-white truncate">{raceStandings[1].nickname}</div>
+                        <div className="text-base sm:text-lg font-black text-zinc-200">{raceStandings[1].points} pts</div>
                       </>
                     ) : (
                       <div className="text-xs text-zinc-600 my-auto">—</div>
@@ -1367,17 +1357,11 @@ export default function App() {
                   </div>
 
                   <div className="order-2 bg-gradient-to-b from-amber-400/25 to-[#0b0b0d] border-2 border-amber-400 rounded-xl p-3.5 text-center h-40 sm:h-44 flex flex-col justify-between shadow-lg shadow-amber-500/10">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                      1° Oro
-                    </span>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-300">1° Oro</span>
                     {raceStandings[0] ? (
                       <>
-                        <div className="font-black text-sm sm:text-base text-white truncate">
-                          {raceStandings[0].nickname}
-                        </div>
-                        <div className="text-xl sm:text-2xl font-black text-amber-300">
-                          {raceStandings[0].points} pts
-                        </div>
+                        <div className="font-black text-sm sm:text-base text-white truncate">{raceStandings[0].nickname}</div>
+                        <div className="text-xl sm:text-2xl font-black text-amber-300">{raceStandings[0].points} pts</div>
                       </>
                     ) : (
                       <div className="text-xs text-zinc-600 my-auto">—</div>
@@ -1385,17 +1369,11 @@ export default function App() {
                   </div>
 
                   <div className="order-3 bg-gradient-to-b from-amber-700/25 to-[#0b0b0d] border border-amber-700/70 rounded-xl p-3 text-center h-28 sm:h-32 flex flex-col justify-between">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-500">
-                      3° Bronce
-                    </span>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-500">3° Bronce</span>
                     {raceStandings[2] ? (
                       <>
-                        <div className="font-black text-xs sm:text-sm text-white truncate">
-                          {raceStandings[2].nickname}
-                        </div>
-                        <div className="text-base sm:text-lg font-black text-amber-500">
-                          {raceStandings[2].points} pts
-                        </div>
+                        <div className="font-black text-xs sm:text-sm text-white truncate">{raceStandings[2].nickname}</div>
+                        <div className="text-base sm:text-lg font-black text-amber-500">{raceStandings[2].points} pts</div>
                       </>
                     ) : (
                       <div className="text-xs text-zinc-600 my-auto">—</div>
@@ -1406,9 +1384,7 @@ export default function App() {
 
               <div className="overflow-x-auto">
                 <div className="text-xs text-zinc-400 mb-2">
-                  {activeRankingRace
-                    ? `${activeRankingRace.name} • ${activeRankingRace.circuit}`
-                    : 'Carrera'}
+                  {activeRankingRace ? `${activeRankingRace.name} • ${activeRankingRace.circuit}` : 'Carrera'}
                 </div>
                 <table className="w-full text-left text-sm border-collapse">
                   <thead>
@@ -1425,9 +1401,7 @@ export default function App() {
                         <td className="py-2.5 pr-3 font-black text-[#E10600]">{idx + 1}</td>
                         <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
                         <td className="py-2.5 px-3 text-zinc-300">{row.favoriteDriver}</td>
-                        <td className="py-2.5 pl-3 text-right font-black text-white">
-                          {row.points}
-                        </td>
+                        <td className="py-2.5 pl-3 text-right font-black text-white">{row.points}</td>
                       </tr>
                     ))}
                     {raceStandings.length === 0 && (
@@ -1444,7 +1418,6 @@ export default function App() {
           </div>
         )}
 
-        {/* ================= CALENDARIO 2027 ================= */}
         {activeTab === 'calendar' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {races.map((r) => {
@@ -1467,10 +1440,7 @@ export default function App() {
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className="text-2xl leading-none shrink-0 select-none"
-                          aria-hidden="true"
-                        >
+                        <span className="text-2xl leading-none shrink-0 select-none" aria-hidden="true">
                           {flagEmoji}
                         </span>
                         <div className="min-w-0">
@@ -1489,9 +1459,7 @@ export default function App() {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setExpandedCalendarRaceId(isExpanded ? '' : r.id)
-                      }
+                      onClick={() => setExpandedCalendarRaceId(isExpanded ? '' : r.id)}
                       className="w-full text-left text-xs font-bold text-zinc-200 bg-[#0b0b0d] hover:bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 flex items-center justify-between transition"
                     >
                       <span>{isExpanded ? 'Ocultar sesiones' : 'Ver sesiones y horarios'}</span>
@@ -1513,6 +1481,12 @@ export default function App() {
                             </div>
                           ))
                         ) : (
+                          <p className="text-zinc-500">Horarios por confirmar.</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
                   <div className="flex items-center justify-between pt-2 border-t border-zinc-800 gap-2">
                     <div className="flex items-center gap-2">
                       {hasSprint ? (
@@ -1541,7 +1515,6 @@ export default function App() {
           </div>
         )}
 
-        {/* ================= PERFIL ================= */}
         {activeTab === 'profile' && (
           <div className="max-w-xl bg-[#141418] border border-zinc-800 border-l-4 border-l-[#E10600] rounded-xl p-5 space-y-4">
             <div>
@@ -1551,66 +1524,51 @@ export default function App() {
               </p>
             </div>
 
-            {!user || user.isAnonymous ? (
-              <button
-                onClick={() => {
-                  setAuthMode('login');
-                  setAuthModalOpen(true);
-                }}
-                className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
-              >
-                Iniciar sesión para editar perfil
-              </button>
-            ) : (
-              <form onSubmit={handleSaveProfile} className="space-y-3">
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Apodo</label>
-                  <input
-                    type="text"
-                    value={profileForm.nickname}
-                    onChange={(e) => setProfileForm({ ...profileForm, nickname: e.target.value })}
-                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Equipo favorito</label>
-                  <select
-                    value={profileForm.favoriteTeam}
-                    onChange={(e) => setProfileForm({ ...profileForm, favoriteTeam: e.target.value })}
-                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  >
-                    {TEAMS_2027.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Piloto favorito</label>
-                  <select
-                    value={profileForm.favoriteDriver}
-                    onChange={(e) => setProfileForm({ ...profileForm, favoriteDriver: e.target.value })}
-                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  >
-                    {DRIVERS_2027.map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                  </select>
-                </div>
-                {profileSavedMsg && (
-                  <p className="text-xs text-emerald-400">{profileSavedMsg}</p>
-                )}
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
+            <form onSubmit={handleSaveProfile} className="space-y-3">
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Apodo</label>
+                <input
+                  type="text"
+                  value={profileForm.nickname}
+                  onChange={(e) => setProfileForm({ ...profileForm, nickname: e.target.value })}
+                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Equipo favorito</label>
+                <select
+                  value={profileForm.favoriteTeam}
+                  onChange={(e) => setProfileForm({ ...profileForm, favoriteTeam: e.target.value })}
+                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                 >
-                  Guardar Perfil
-                </button>
-              </form>
-            )}
+                  {TEAMS_2027.map((t) => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs text-zinc-400 mb-1">Piloto favorito</label>
+                <select
+                  value={profileForm.favoriteDriver}
+                  onChange={(e) => setProfileForm({ ...profileForm, favoriteDriver: e.target.value })}
+                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                >
+                  {DRIVERS_2027.map((d) => (
+                    <option key={d} value={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
+              {profileSavedMsg && <p className="text-xs text-emerald-400">{profileSavedMsg}</p>}
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
+              >
+                Guardar Perfil
+              </button>
+            </form>
           </div>
         )}
 
-        {/* ================= ADMIN ================= */}
         {activeTab === 'admin' && isAdmin && (
           <div className="bg-[#141418] border border-amber-500/40 rounded-xl p-5 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
@@ -1618,9 +1576,7 @@ export default function App() {
                 <h2 className="text-lg font-black uppercase text-amber-400">
                   Panel Admin • F1UM CABA
                 </h2>
-                <p className="text-xs text-zinc-400">
-                  Sesión autorizada: {user?.email}
-                </p>
+                <p className="text-xs text-zinc-400">Sesión autorizada: {user?.email}</p>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {[
@@ -1661,7 +1617,6 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* EDITOR EXCLUSIVO ADMIN: SESIONES, HORARIOS Y SPRINT */}
                 <div className="bg-[#0b0b0d] border border-amber-500/40 rounded-xl p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -1669,20 +1624,29 @@ export default function App() {
                         Sesiones y Horarios por GP (Solo Admin)
                       </h3>
                       <p className="text-xs text-zinc-400">
-                        Elegí un GP, editá bandera, rango de días, Sprint y todas sus sesiones.
+                        Elegí un GP, editá fecha, bandera, rango de días, Sprint y todas sus sesiones.
                       </p>
                     </div>
                     <select
                       value={scheduleEditorRaceId}
+                      onChange={(e) => setScheduleEditorRaceId(e.target.value)}
+                      className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white min-w-[220px]"
+                    >
+                      {races.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          R{r.round} • {r.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
                       <label className="block text-[11px] text-zinc-400 mb-1">Fecha oficial</label>
                       <input
                         type="date"
                         value={scheduleDraft.date}
-                        onChange={(e) =>
-                          setScheduleDraft({ ...scheduleDraft, date: e.target.value })
-                        }
+                        onChange={(e) => setScheduleDraft({ ...scheduleDraft, date: e.target.value })}
                         className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                       />
                     </div>
@@ -1691,9 +1655,7 @@ export default function App() {
                       <input
                         type="text"
                         value={scheduleDraft.flag}
-                        onChange={(e) =>
-                          setScheduleDraft({ ...scheduleDraft, flag: e.target.value })
-                        }
+                        onChange={(e) => setScheduleDraft({ ...scheduleDraft, flag: e.target.value })}
                         className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                       />
                     </div>
@@ -1807,6 +1769,56 @@ export default function App() {
                     </button>
                   </div>
                 </div>
+
+                <form onSubmit={handleCreateRace} className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={newRaceForm.name}
+                    onChange={(e) => setNewRaceForm({ ...newRaceForm, name: e.target.value })}
+                    placeholder="Nombre GP"
+                    className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  />
+                  <input
+                    type="text"
+                    value={newRaceForm.circuit}
+                    onChange={(e) => setNewRaceForm({ ...newRaceForm, circuit: e.target.value })}
+                    placeholder="Circuito"
+                    className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  />
+                  <input
+                    type="date"
+                    value={newRaceForm.date}
+                    onChange={(e) => setNewRaceForm({ ...newRaceForm, date: e.target.value })}
+                    className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  />
+                  <label className="flex items-center gap-2 text-xs text-zinc-300 px-2">
+                    <input
+                      type="checkbox"
+                      checked={newRaceForm.hasSprint}
+                      onChange={(e) => setNewRaceForm({ ...newRaceForm, hasSprint: e.target.checked })}
+                    />
+                    Sprint
+                  </label>
+                  <button
+                    type="submit"
+                    className="px-4 py-2 rounded-lg bg-amber-500 text-zinc-950 text-sm font-bold flex items-center justify-center gap-1.5"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Agregar
+                  </button>
+                </form>
+
+                <div className="space-y-2">
+                  {races.map((r) => (
+                    <div
+                      key={r.id}
+                      className="flex flex-wrap items-center justify-between gap-2 bg-[#0b0b0d] border border-zinc-800 rounded-lg px-3.5 py-2.5 text-xs"
+                    >
+                      <div>
+                        <span className="font-bold text-white">R{r.round} • {r.name}</span>
+                        <span className="text-zinc-400 ml-2">{r.date}</span>
+                      </div>
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => handleToggleLock(r)}
@@ -1868,18 +1880,14 @@ export default function App() {
                         <input
                           type="number"
                           value={resultsDraft[q.id] ?? ''}
-                          onChange={(e) =>
-                            setResultsDraft({ ...resultsDraft, [q.id]: e.target.value })
-                          }
+                          onChange={(e) => setResultsDraft({ ...resultsDraft, [q.id]: e.target.value })}
                           placeholder="Resultado oficial"
                           className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-sm text-white"
                         />
                       ) : (
                         <select
                           value={resultsDraft[q.id] ?? ''}
-                          onChange={(e) =>
-                            setResultsDraft({ ...resultsDraft, [q.id]: e.target.value })
-                          }
+                          onChange={(e) => setResultsDraft({ ...resultsDraft, [q.id]: e.target.value })}
                           className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-sm text-white"
                         >
                           <option value="">Sin definir</option>
@@ -1963,98 +1971,6 @@ export default function App() {
           </div>
         )}
       </main>
-
-      {authModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-[#141418] border border-zinc-700 border-t-4 border-t-[#E10600] rounded-xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-black uppercase text-white">
-                {authMode === 'login' ? 'Iniciar Sesión' : 'Crear Cuenta'} • F1UM CABA
-              </h3>
-              <button
-                onClick={() => setAuthModalOpen(false)}
-                className="text-xs text-zinc-400 hover:text-white"
-              >
-                Cerrar
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setAuthMode('login')}
-                className={`py-2 rounded-lg text-xs font-bold ${
-                  authMode === 'login' ? 'bg-[#E10600] text-white' : 'bg-[#0b0b0d] text-zinc-400'
-                }`}
-              >
-                Ingresar
-              </button>
-              <button
-                type="button"
-                onClick={() => setAuthMode('register')}
-                className={`py-2 rounded-lg text-xs font-bold ${
-                  authMode === 'register' ? 'bg-[#E10600] text-white' : 'bg-[#0b0b0d] text-zinc-400'
-                }`}
-              >
-                Registrarse
-              </button>
-            </div>
-
-            <form onSubmit={handleAuthSubmit} className="space-y-3">
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Correo electrónico</label>
-                <input
-                  type="email"
-                  required
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-zinc-400 mb-1">Contraseña</label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 pr-10 text-sm text-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
-                    aria-label="Mostrar u ocultar contraseña"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {authError && (
-                <div className="text-xs text-red-400 flex items-center gap-1.5">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{authError}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={authBusy}
-                className="w-full py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold disabled:opacity-50"
-              >
-                {authBusy
-                  ? 'Procesando...'
-                  : authMode === 'login'
-                  ? 'Entrar a F1UM CABA'
-                  : 'Registrarme'}
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
