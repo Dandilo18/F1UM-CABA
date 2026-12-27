@@ -480,130 +480,10 @@ export default function App() {
     [sprintExtraTemplate]
   );
 
-  useEffect(() => {
-    document.title = 'F1UM CABA';
-  }, []);
-
-  useEffect(() => {
-    let unsubscribeAuth = () => {};
-    let active = true;
-
-    (async () => {
-      try {
-        await setPersistence(auth, browserLocalPersistence);
-      } catch (err) {
-        console.error('Error configurando persistencia auth:', err);
-      }
-
-      if (!active) return;
-      unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
-        if (!active) return;
-        setUser(currentUser);
-        setLoading(false);
-      });
-    })();
-
-    return () => {
-      active = false;
-      unsubscribeAuth();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!user || user.isAnonymous) return;
-
-    const racesRef = collection(db, 'artifacts', appId, 'public', 'data', 'races');
-    const picksRef = collection(db, 'artifacts', appId, 'public', 'data', 'picks');
-    const usersRef = collection(db, 'artifacts', appId, 'public', 'data', 'users');
-    const preseasonRef = collection(db, 'artifacts', appId, 'public', 'data', 'preseason');
-    const configRef = doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprint');
-
-    const unsubRaces = onSnapshot(
-      racesRef,
-      (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((r) => r.id !== 'gp-01');
-        list.sort((a, b) => (Number(a.round) || 99) - (Number(b.round) || 99));
-        setRaces(list);
-        if (list.length === 0) {
-          setSelectedRaceId('');
-          setSelectedRankingRaceId('');
-          setEditingRaceId('');
-        } else {
-          setSelectedRaceId((prev) => (list.some((r) => r.id === prev) ? prev : list[0].id));
-          setSelectedRankingRaceId((prev) =>
-            list.some((r) => r.id === prev) ? prev : list[0].id
-          );
-          setEditingRaceId((prev) => (list.some((r) => r.id === prev) ? prev : list[0].id));
-        }
-      },
-      (err) => {
-        console.error('Error leyendo races:', err);
-        setRaces([]);
-      }
-    );
-
-    const unsubPicks = onSnapshot(
-      picksRef,
-      (snap) => setPicks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (err) => console.error('Error leyendo picks:', err)
-    );
-
-    const unsubUsers = onSnapshot(
-      usersRef,
-      (snap) => setUsersMeta(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (err) => console.error('Error leyendo users:', err)
-    );
-
-    const unsubPreseason = onSnapshot(
-      preseasonRef,
-      (snap) => setPreseasonPicks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (err) => console.error('Error leyendo preseason:', err)
-    );
-
-    const unsubSprint = onSnapshot(
-      configRef,
-      (snap) => {
-        if (snap.exists() && Array.isArray(snap.data().questions)) {
-          const filtered = snap
-            .data()
-            .questions.filter((q) => !DEFAULT_QUESTIONS.some((dq) => dq.id === q.id));
-          setSprintExtraTemplate(
-            filtered.length ? filtered : DEFAULT_SPRINT_EXTRA_QUESTIONS
-          );
-        }
-      },
-      (err) => console.error('Error leyendo sprint config:', err)
-    );
-
-    return () => {
-      unsubRaces();
-      unsubPicks();
-      unsubUsers();
-      unsubPreseason();
-      unsubSprint();
-    };
-  }, [user]);
-
-  useEffect(() => {
-    if (!user || user.isAnonymous) return;
-    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid);
-    setDoc(
-      ref,
-      {
-        uid: user.uid,
-        email: (user.email || '').toLowerCase(),
-        role: ADMIN_EMAILS.includes((user.email || '').toLowerCase()) ? 'admin' : 'user',
-        lastSeen: Date.now(),
-      },
-      { merge: true }
-    ).catch((err) => console.error('Error sincronizando usuario:', err));
-  }, [user]);
-
-  const currentUserMeta = useMemo(
-    () => usersMeta.find((u) => u.id === user?.uid) || null,
-    [usersMeta, user]
+  // Preguntas exclusivas de Sprint para la sección Sprint en Mis Prodes
+  const sprintOnlyQuestions = useMemo(
+    () => mergeWithDefaultQuestions(sprintExtraTemplate, DEFAULT_SPRINT_EXTRA_QUESTIONS),
+    [sprintExtraTemplate]
   );
 
   useEffect(() => {
@@ -1392,10 +1272,10 @@ export default function App() {
                       <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
                         Sprint
                       </span>
-                      <span>Preguntas de la Carrera Sprint (incluye base de carrera + extras)</span>
+                      <span>Preguntas de la Carrera Sprint</span>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {sprintFullTemplate.map((sq) => {
+                      {sprintOnlyQuestions.map((sq) => {
                         const isApprox = sq.type === 'approx' || sq.type === 'approx_text';
                         return (
                           <div
