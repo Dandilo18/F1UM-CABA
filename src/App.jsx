@@ -122,6 +122,303 @@ const DEFAULT_TEAM_LINEUPS_2026 = [
 
 const NUMBERS_1_TO_22 = Array.from({ length: 22 }, (_, i) => String(i + 1));
 
+const CALENDAR_2027 = [
+  {
+    id: 'cal-2027-aus',
+    round: 1,
+    gp: 'GP de Australia',
+    countryCode: 'AU',
+    flag: '🇦🇺',
+    circuit: 'Albert Park, Melbourne',
+    dates: '5 - 7 Mar 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 02:00 · Carrera Dom 01:00',
+  },
+  {
+    id: 'cal-2027-chn',
+    round: 2,
+    gp: 'GP de China',
+    countryCode: 'CN',
+    flag: '🇨🇳',
+    circuit: 'Circuito Internacional de Shanghái',
+    dates: '19 - 21 Mar 2027',
+    sprint: true,
+    scheduleART: 'Sprint Sáb 00:00 · Carrera Dom 04:00',
+  },
+  {
+    id: 'cal-2027-jpn',
+    round: 3,
+    gp: 'GP de Japón',
+    countryCode: 'JP',
+    flag: '🇯🇵',
+    circuit: 'Suzuka International Racing Course',
+    dates: '2 - 4 Abr 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 03:00 · Carrera Dom 02:00',
+  },
+  {
+    id: 'cal-2027-bhr',
+    round: 4,
+    gp: 'GP de Bahréin',
+    countryCode: 'BH',
+    flag: '🇧🇭',
+    circuit: 'Circuito Internacional de Bahréin',
+    dates: '16 - 18 Abr 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 12:00 · Carrera Dom 12:00',
+  },
+  {
+    id: 'cal-2027-sau',
+    round: 5,
+    gp: 'GP de Arabia Saudita',
+    countryCode: 'SA',
+    flag: '🇸🇦',
+    circuit: 'Circuito de la Corniche de Yeda',
+    dates: '23 - 25 Abr 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 14:00 · Carrera Dom 14:00',
+  },
+  {
+    id: 'cal-2027-mia',
+    round: 6,
+    gp: 'GP de Miami',
+    countryCode: 'US',
+    flag: '🇺🇸',
+    circuit: 'Autódromo Internacional de Miami',
+    dates: '7 - 9 May 2027',
+    sprint: true,
+    scheduleART: 'Sprint Sáb 14:00 · Carrera Dom 17:00',
+  },
+  {
+    id: 'cal-2027-can',
+    round: 7,
+    gp: 'GP de Canadá',
+    countryCode: 'CA',
+    flag: '🇨🇦',
+    circuit: 'Circuito Gilles Villeneuve',
+    dates: '21 - 23 May 2027',
+    sprint: true,
+    scheduleART: 'Sprint Sáb 14:00 · Carrera Dom 15:00',
+  },
+  {
+    id: 'cal-2027-mon',
+    round: 8,
+    gp: 'GP de Mónaco',
+    countryCode: 'MC',
+    flag: '🇲🇨',
+    circuit: 'Circuito de Mónaco',
+    dates: '4 - 6 Jun 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 11:00 · Carrera Dom 10:00',
+  },
+  {
+    id: 'cal-2027-esp',
+    round: 9,
+    gp: 'GP de Barcelona-Cataluña',
+    countryCode: 'ES',
+    flag: '🇪🇸',
+    circuit: 'Circuit de Barcelona-Catalunya',
+    dates: '18 - 20 Jun 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 11:00 · Carrera Dom 10:00',
+  },
+  {
+    id: 'cal-2027-aut',
+    round: 10,
+    gp: 'GP de Austria',
+    countryCode: 'AT',
+    flag: '🇦🇹',
+    circuit: 'Red Bull Ring',
+    dates: '2 - 4 Jul 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 11:00 · Carrera Dom 10:00',
+  },
+  {
+    id: 'cal-2027-gbr',
+    round: 11,
+    gp: 'GP de Gran Bretaña',
+    countryCode: 'GB',
+    flag: '🇬🇧',
+    circuit: 'Silverstone',
+    dates: '16 - 18 Jul 2027',
+    sprint: true,
+    scheduleART: 'Sprint Sáb 12:30 · Carrera Dom 11:00',
+  },
+  {
+    id: 'cal-2027-bel',
+    round: 12,
+    gp: 'GP de Bélgica',
+    countryCode: 'BE',
+    flag: '🇧🇪',
+    circuit: 'Spa-Francorchamps',
+    dates: '30 Jul - 1 Ago 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 11:00 · Carrera Dom 10:00',
+  },
+  {
+    id: 'cal-2027-hun',
+    round: 13,
+    gp: 'GP de Hungría',
+    countryCode: 'HU',
+    flag: '🇭🇺',
+    circuit: 'Hungaroring',
+    dates: '6 - 8 Ago 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 11:00 · Carrera Dom 10:00',
+  },
+  {
+    id: 'cal-2027-ned',
+    round: 14,
+    gp: 'GP de Países Bajos',
+    countryCode: 'NL',
+    flag: '🇳🇱',
+    circuit: 'Circuit Zandvoort',
+    dates: '20 - 22 Ago 2027',
+    sprint: true,
+    scheduleART: 'Sprint Sáb 11:00 · Carrera Dom 10:00',
+  },
+  {
+    id: 'cal-2027-ita',
+    round: 15,
+    gp: 'GP de Italia',
+    countryCode: 'IT',
+    flag: '🇮🇹',
+    circuit: 'Autodromo Nazionale Monza',
+    dates: '3 - 5 Sep 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 11:00 · Carrera Dom 10:00',
+  },
+  {
+    id: 'cal-2027-mad',
+    round: 16,
+    gp: 'GP de Madrid',
+    countryCode: 'ES',
+    flag: '🇪🇸',
+    circuit: 'IFEMA Madrid Circuit',
+    dates: '10 - 12 Sep 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 11:00 · Carrera Dom 10:00',
+  },
+  {
+    id: 'cal-2027-aze',
+    round: 17,
+    gp: 'GP de Azerbaiyán',
+    countryCode: 'AZ',
+    flag: '🇦🇿',
+    circuit: 'Circuito Urbano de Bakú',
+    dates: '24 - 26 Sep 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 09:00 · Carrera Dom 08:00',
+  },
+  {
+    id: 'cal-2027-sin',
+    round: 18,
+    gp: 'GP de Singapur',
+    countryCode: 'SG',
+    flag: '🇸🇬',
+    circuit: 'Marina Bay Street Circuit',
+    dates: '8 - 10 Oct 2027',
+    sprint: true,
+    scheduleART: 'Sprint Sáb 09:30 · Carrera Dom 09:00',
+  },
+  {
+    id: 'cal-2027-usa',
+    round: 19,
+    gp: 'GP de Estados Unidos',
+    countryCode: 'US',
+    flag: '🇺🇸',
+    circuit: 'Circuito de las Américas',
+    dates: '22 - 24 Oct 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 18:00 · Carrera Dom 16:00',
+  },
+  {
+    id: 'cal-2027-mex',
+    round: 20,
+    gp: 'GP de México',
+    countryCode: 'MX',
+    flag: '🇲🇽',
+    circuit: 'Autódromo Hermanos Rodríguez',
+    dates: '29 - 31 Oct 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 18:00 · Carrera Dom 17:00',
+  },
+  {
+    id: 'cal-2027-bra',
+    round: 21,
+    gp: 'GP de Brasil',
+    countryCode: 'BR',
+    flag: '🇧🇷',
+    circuit: 'Interlagos, São Paulo',
+    dates: '5 - 7 Nov 2027',
+    sprint: true,
+    scheduleART: 'Sprint Sáb 11:00 · Carrera Dom 14:00',
+  },
+  {
+    id: 'cal-2027-lvg',
+    round: 22,
+    gp: 'GP de Las Vegas',
+    countryCode: 'US',
+    flag: '🇺🇸',
+    circuit: 'Las Vegas Strip Circuit',
+    dates: '18 - 20 Nov 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 03:00 · Carrera Dom 01:00',
+  },
+  {
+    id: 'cal-2027-qat',
+    round: 23,
+    gp: 'GP de Qatar',
+    countryCode: 'QA',
+    flag: '🇶🇦',
+    circuit: 'Lusail International Circuit',
+    dates: '26 - 28 Nov 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 14:00 · Carrera Dom 13:00',
+  },
+  {
+    id: 'cal-2027-abu',
+    round: 24,
+    gp: 'GP de Abu Dabi',
+    countryCode: 'AE',
+    flag: '🇦🇪',
+    circuit: 'Yas Marina Circuit',
+    dates: '3 - 5 Dic 2027',
+    sprint: false,
+    scheduleART: 'Qualy Sáb 11:00 · Carrera Dom 10:00',
+  },
+];
+
+const F1MosaicLogo = () => (
+  <div className="flex items-center gap-2.5 select-none" aria-label="Formula 1">
+    <svg viewBox="0 0 210 56" className="h-9 w-auto" role="img" aria-label="Logo Formula 1">
+      <defs>
+        <linearGradient id="f1PolyA" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#e10600" />
+          <stop offset="50%" stopColor="#f59e0b" />
+          <stop offset="100%" stopColor="#06b6d4" />
+        </linearGradient>
+      </defs>
+      <path d="M8 46 L48 12 L134 12 L118 24 L62 24 L36 46 Z" fill="url(#f1PolyA)" />
+      <polygon points="48,12 88,12 66,24 38,24" fill="#16a34a" opacity="0.88" />
+      <polygon points="88,12 134,12 108,24 66,24" fill="#0284c7" opacity="0.85" />
+      <path d="M52 46 L74 28 L122 28 L108 38 L82 38 L74 46 Z" fill="#f97316" />
+      <polygon points="142,12 157,12 126,46 111,46" fill="#e10600" />
+      <text x="160" y="24" fontSize="9" fontWeight="900" fill="#e10600">U</text>
+      <text x="167" y="24" fontSize="9" fontWeight="900" fill="#16a34a">M</text>
+      <text x="8" y="55" fontSize="12" fontWeight="800" fill="#f4f4f5" letterSpacing="0.5">
+        Formula 1
+      </text>
+    </svg>
+  </div>
+);
+
+const ApproxBadge = () => (
+  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border border-amber-400 text-amber-300 bg-transparent">
+    Aproximación
+  </span>
+);
+
 const buildBaseFixedQuestions = (lineups = DEFAULT_TEAM_LINEUPS_2026) => {
   const allDrivers = lineups.flatMap((l) => l.drivers);
   const allTeams = lineups.map((l) => l.team);
@@ -174,7 +471,7 @@ const buildBaseFixedQuestions = (lineups = DEFAULT_TEAM_LINEUPS_2026) => {
   const approxQuestions = [
     {
       id: 'fixed-dnf-count',
-      text: '¿Cuántos abandonos habrán en la carrera? (Aproximación 1 al 22)',
+      text: '¿Cuántos abandonos habrán en la carrera?',
       type: 'aproximacion',
       points: 1,
       options: NUMBERS_1_TO_22,
@@ -183,7 +480,7 @@ const buildBaseFixedQuestions = (lineups = DEFAULT_TEAM_LINEUPS_2026) => {
     },
     {
       id: 'fixed-lapped-count',
-      text: '¿Cuántos pilotos quedarán doblados en la carrera? (Aproximación 1 al 22)',
+      text: '¿Cuántos pilotos quedarán doblados en la carrera?',
       type: 'aproximacion',
       points: 1,
       options: NUMBERS_1_TO_22,
@@ -518,6 +815,9 @@ export default function App() {
     circuit: '',
     date: new Date().toISOString().split('T')[0],
     status: 'Abierto',
+    category: 'campeonato', // 'campeonato' | 'pretemporada'
+    isSprint: false,
+    calendarId: '',
   });
 
   const [newQuestionDraft, setNewQuestionDraft] = useState({
@@ -526,16 +826,24 @@ export default function App() {
     points: 3,
     optionsText: '',
     category: 'bonus',
+    presetRange: 'custom',
   });
 
   const [teamLineups, setTeamLineups] = useState(DEFAULT_TEAM_LINEUPS_2026);
   const [fixedTemplate, setFixedTemplate] = useState(() =>
     buildBaseFixedQuestions(DEFAULT_TEAM_LINEUPS_2026)
   );
+  const [sprintTemplate, setSprintTemplate] = useState([]);
   const [newFixedDraft, setNewFixedDraft] = useState({
     text: '',
     type: 'multiple',
     points: 3,
+    optionsText: '',
+  });
+  const [newSprintDraft, setNewSprintDraft] = useState({
+    text: '',
+    type: 'multiple',
+    points: 2,
     optionsText: '',
   });
   const [savingTemplate, setSavingTemplate] = useState(false);
@@ -618,6 +926,7 @@ export default function App() {
         const data = snap.data();
         if (Array.isArray(data?.lineups)) setTeamLineups(data.lineups);
         if (Array.isArray(data?.questions)) setFixedTemplate(data.questions);
+        if (Array.isArray(data?.sprintQuestions)) setSprintTemplate(data.sprintQuestions);
       }
     });
 
@@ -715,73 +1024,73 @@ export default function App() {
 
     knownParticipants.forEach((name) => ensureEntry(name));
 
-    races.forEach((race) => {
-      const racePreds = predictions.filter((p) => p.raceId === race.id);
-      if (racePreds.length === 0) return;
-      const raceScores = [];
-      racePreds.forEach((pred) => {
-        const key = ensureEntry(pred.participant, {
-          userId: pred.userId,
-          favoriteTeam: pred.favoriteTeam,
-          favoriteDriver: pred.favoriteDriver,
-        });
-        let raceTotal = 0;
-        let exactCount = 0;
-        (race.questions || []).forEach((q) => {
-          const res = calculateAnswerScore(q, pred.answers?.[q.id], pred.manualPoints);
-          raceTotal += res.points;
-          if (res.status === 'exact') exactCount += 1;
-        });
-        stats[key].racePoints[race.id] = raceTotal;
-        stats[key].racesPlayed += 1;
-        stats[key].totalPoints += raceTotal;
-        stats[key].exactHits += exactCount;
-        raceScores.push({ key, raceTotal });
-      });
-      if (race.status === 'Finalizado' && raceScores.length > 0) {
-        raceScores.sort((a, b) => b.raceTotal - a.raceTotal);
-        const topScore = raceScores[0].raceTotal;
-        if (topScore > 0) {
-          raceScores.forEach((entry, idx) => {
-            if (entry.raceTotal === topScore) stats[entry.key].wins += 1;
-            if (idx < 3 && entry.raceTotal > 0) stats[entry.key].podiums += 1;
+    races
+      .filter((r) => !r.isPreseason)
+      .forEach((race) => {
+        const racePreds = predictions.filter((p) => p.raceId === race.id);
+        if (racePreds.length === 0) return;
+        const raceScores = [];
+        racePreds.forEach((pred) => {
+          const key = ensureEntry(pred.participant, {
+            userId: pred.userId,
+            favoriteTeam: pred.favoriteTeam,
+            favoriteDriver: pred.favoriteDriver,
           });
+          let raceTotal = 0;
+          let exactCount = 0;
+          (race.questions || []).forEach((q) => {
+            const res = calculateAnswerScore(q, pred.answers?.[q.id], pred.manualPoints);
+            raceTotal += res.points;
+            if (res.status === 'exact') exactCount += 1;
+          });
+          stats[key].racePoints[race.id] = raceTotal;
+          stats[key].racesPlayed += 1;
+          stats[key].totalPoints += raceTotal;
+          stats[key].exactHits += exactCount;
+          raceScores.push({ key, raceTotal });
+        });
+        if (race.status === 'Finalizado' && raceScores.length > 0) {
+          raceScores.sort((a, b) => b.raceTotal - a.raceTotal);
+          const topScore = raceScores[0].raceTotal;
+          if (topScore > 0) {
+            raceScores.forEach((entry, idx) => {
+              if (entry.raceTotal === topScore) stats[entry.key].wins += 1;
+              if (idx < 3 && entry.raceTotal > 0) stats[entry.key].podiums += 1;
+            });
+          }
         }
-      }
-    });
+      });
 
     return Object.values(stats).sort((a, b) => b.totalPoints - a.totalPoints || b.wins - a.wins || b.exactHits - a.exactHits);
   }, [races, predictions, knownParticipants, profileByName, profileByUid]);
 
-  const handleAuthSubmit = async (e) => {
-    e.preventDefault();
-    setAuthError('');
-    setAuthBusy(true);
-    try {
-      if (authMode === 'register') {
-        const cred = await createUserWithEmailAndPassword(auth, authForm.email.trim(), authForm.password);
-        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'profiles', cred.user.uid), {
-          id: cred.user.uid,
-          email: cred.user.email,
-          name: authForm.name.trim(),
-          favoriteTeam: authForm.favoriteTeam,
-          favoriteDriver: authForm.favoriteDriver,
-          updatedAt: Date.now(),
+  const preseasonLeaderboard = useMemo(() => {
+    const stats = {};
+    races
+      .filter((r) => r.isPreseason)
+      .forEach((race) => {
+        const racePreds = predictions.filter((p) => p.raceId === race.id);
+        racePreds.forEach((pred) => {
+          const key = (pred.participant || '').trim().toLowerCase();
+          if (!key) return;
+          const matchedProfile = (pred.userId && profileByUid[pred.userId]) || profileByName[key] || null;
+          if (!stats[key]) {
+            stats[key] = {
+              name: matchedProfile?.name || pred.participant.trim(),
+              favoriteTeam: matchedProfile?.favoriteTeam || pred.favoriteTeam || '',
+              photoURL: matchedProfile?.photoURL || pred.photoURL || '',
+              totalPoints: 0,
+            };
+          }
+          let pts = 0;
+          (race.questions || []).forEach((q) => {
+            pts += calculateAnswerScore(q, pred.answers?.[q.id], pred.manualPoints).points;
+          });
+          stats[key].totalPoints += pts;
         });
-        setShowAuthModal(false);
-        showToast(`¡Bienvenido, ${authForm.name.trim()}!`);
-      } else {
-        await signInWithEmailAndPassword(auth, authForm.email.trim(), authForm.password);
-        setShowAuthModal(false);
-        showToast('Sesión iniciada.');
-      }
-    } catch (err) {
-      const code = err?.code || 'unknown';
-      setAuthError(`Error (${code}): ${err?.message || 'Revisá el email y la contraseña.'}`);
-    } finally {
-      setAuthBusy(false);
-    }
-  };
+      });
+    return Object.values(stats).sort((a, b) => b.totalPoints - a.totalPoints);
+  }, [races, predictions, profileByName, profileByUid]);
 
   const handleLogout = async () => {
     await signOut(auth);
@@ -850,29 +1159,59 @@ export default function App() {
   const handleCreateRace = async (e) => {
     e.preventDefault();
     if (!user || !newRace.name.trim()) return;
+    const isPreseason = newRace.category === 'pretemporada';
     const id = `${normalizeId(newRace.name)}-${Date.now().toString().slice(-4)}`;
-    const inheritedFixedQuestions = fixedTemplate.map((fq, idx) => ({
-      id: `q-${Date.now()}-fixed-${idx}`,
-      text: fq.text,
-      type: fq.type || 'multiple',
-      points: Number(fq.points) || 1,
-      options: fq.options || [],
-      isFixed: true,
-      correctAnswer: '',
-    }));
+
+    const inheritedFixedQuestions = isPreseason
+      ? []
+      : fixedTemplate.map((fq, idx) => ({
+          id: `q-${Date.now()}-fixed-${idx}`,
+          text: fq.text,
+          type: fq.type || 'multiple',
+          points: Number(fq.points) || 1,
+          options: fq.options || [],
+          isFixed: true,
+          correctAnswer: '',
+        }));
+
+    const inheritedSprintQuestions =
+      !isPreseason && newRace.isSprint
+        ? sprintTemplate.map((sq, idx) => ({
+            id: `q-${Date.now()}-sprint-${idx}`,
+            text: sq.text,
+            type: sq.type || 'multiple',
+            points: Number(sq.points) || 1,
+            options: sq.options || [],
+            isFixed: true,
+            isSprintExtra: true,
+            correctAnswer: '',
+          }))
+        : [];
+
     await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', id), {
       id,
       name: newRace.name.trim(),
       circuit: newRace.circuit.trim() || 'Circuito F1',
       date: newRace.date,
       status: newRace.status,
-      questions: inheritedFixedQuestions,
+      isPreseason,
+      isSprint: Boolean(newRace.isSprint),
+      calendarId: newRace.calendarId || '',
+      questions: [...inheritedFixedQuestions, ...inheritedSprintQuestions],
       createdAt: Date.now(),
     });
-    setNewRace({ name: '', circuit: '', date: new Date().toISOString().split('T')[0], status: 'Abierto' });
+    setNewRace({
+      name: '',
+      circuit: '',
+      date: new Date().toISOString().split('T')[0],
+      status: 'Abierto',
+      category: 'campeonato',
+      isSprint: false,
+      calendarId: '',
+    });
     setExpandedRaceId(id);
     setSelectedRaceIdForAdmin(id);
-    showToast('GP creado');
+    showToast(isPreseason ? 'Prode de pretemporada creado' : 'GP creado');
   };
 
   const handleDeleteRace = async (race) => {
@@ -884,13 +1223,15 @@ export default function App() {
   const handleAddQuestion = async (race) => {
     if (!newQuestionDraft.text.trim()) return;
     const opts =
-      newQuestionDraft.type === 'multiple'
+      newQuestionDraft.presetRange === '1-22'
+        ? NUMBERS_1_TO_22
+        : newQuestionDraft.type === 'multiple'
         ? newQuestionDraft.optionsText.split(',').map((s) => s.trim()).filter(Boolean)
         : [];
     const newQ = {
       id: `q-${Date.now()}`,
       text: newQuestionDraft.text.trim(),
-      type: newQuestionDraft.type,
+      type: newQuestionDraft.presetRange === '1-22' ? 'aproximacion' : newQuestionDraft.type,
       points: Number(newQuestionDraft.points) || 1,
       options: opts,
       isFixed: newQuestionDraft.category === 'fixed',
@@ -900,7 +1241,14 @@ export default function App() {
       ...race,
       questions: [...(race.questions || []), newQ],
     });
-    setNewQuestionDraft({ text: '', type: 'multiple', points: 3, optionsText: '', category: 'bonus' });
+    setNewQuestionDraft({
+      text: '',
+      type: 'multiple',
+      points: 3,
+      optionsText: '',
+      category: 'bonus',
+      presetRange: 'custom',
+    });
     showToast('Pregunta agregada');
   };
 
@@ -912,12 +1260,27 @@ export default function App() {
     showToast('Pregunta eliminada');
   };
 
-  const handleSetCorrectAnswer = async (race, qId, answerValue) => {
+  const handleUpdateQuestionPoints = async (race, qId, pts) => {
+    const cleanPts = Math.max(0, Number(pts) || 0);
     await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
       ...race,
-      questions: (race.questions || []).map((q) => (q.id === qId ? { ...q, correctAnswer: answerValue } : q)),
+      questions: (race.questions || []).map((q) => (q.id === qId ? { ...q, points: cleanPts } : q)),
     });
-    showToast('Respuesta oficial actualizada');
+    showToast('Puntos de la pregunta actualizados');
+  };
+
+  const handleUpdateQuestionOptions = async (race, qId, optionsText) => {
+    const parsedOptions = optionsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
+      ...race,
+      questions: (race.questions || []).map((q) =>
+        q.id === qId ? { ...q, options: parsedOptions } : q
+      ),
+    });
+    showToast('Opciones actualizadas');
   };
 
   const handleSetManualPoints = async (pred, qId, ptsValue) => {
@@ -937,53 +1300,52 @@ export default function App() {
     });
     showToast(`Estado cambiado a ${newStatus}`);
   };
-
-  const handleAddFixedQuestion = async () => {
-    if (!newFixedDraft.text.trim()) return;
+  const handleAddSprintQuestion = async () => {
+    if (!newSprintDraft.text.trim()) return;
     const opts =
-      newFixedDraft.type === 'multiple'
-        ? newFixedDraft.optionsText.split(',').map((s) => s.trim()).filter(Boolean)
+      newSprintDraft.type === 'multiple'
+        ? newSprintDraft.optionsText.split(',').map((s) => s.trim()).filter(Boolean)
         : [];
     const updated = [
-      ...fixedTemplate,
+      ...sprintTemplate,
       {
-        id: `fixed-${Date.now()}`,
-        text: newFixedDraft.text.trim(),
-        type: newFixedDraft.type,
-        points: Number(newFixedDraft.points) || 1,
+        id: `sprint-${Date.now()}`,
+        text: newSprintDraft.text.trim(),
+        type: newSprintDraft.type,
+        points: Number(newSprintDraft.points) || 1,
         options: opts,
         isFixed: true,
+        isSprintExtra: true,
       },
     ];
     setSavingTemplate(true);
     try {
       await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'fixedQuestions'), {
         lineups: teamLineups,
-        questions: updated,
+        questions: fixedTemplate,
+        sprintQuestions: updated,
         updatedAt: Date.now(),
       });
-      setFixedTemplate(updated);
-      setNewFixedDraft({ text: '', type: 'multiple', points: 3, optionsText: '' });
-      showToast('Pregunta fija guardada en la plantilla');
-    } catch (err) {
-      console.error(err);
-      showToast('Error al guardar pregunta fija', 'error');
+      setSprintTemplate(updated);
+      setNewSprintDraft({ text: '', type: 'multiple', points: 2, optionsText: '' });
+      showToast('Pregunta agregada a la plantilla Sprint');
     } finally {
       setSavingTemplate(false);
     }
   };
 
-  const handleDeleteFixedQuestion = async (fixedId) => {
-    const updated = fixedTemplate.filter((q) => q.id !== fixedId);
+  const handleDeleteSprintQuestion = async (sprintId) => {
+    const updated = sprintTemplate.filter((q) => q.id !== sprintId);
     setSavingTemplate(true);
     try {
       await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'fixedQuestions'), {
         lineups: teamLineups,
-        questions: updated,
+        questions: fixedTemplate,
+        sprintQuestions: updated,
         updatedAt: Date.now(),
       });
-      setFixedTemplate(updated);
-      showToast('Pregunta fija quitada');
+      setSprintTemplate(updated);
+      showToast('Pregunta Sprint quitada');
     } finally {
       setSavingTemplate(false);
     }
@@ -997,6 +1359,7 @@ export default function App() {
       await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'fixedQuestions'), {
         lineups: teamLineups,
         questions: updatedQuestions,
+        sprintQuestions: sprintTemplate,
         updatedAt: Date.now(),
       });
       setFixedTemplate(updatedQuestions);
@@ -1013,6 +1376,7 @@ export default function App() {
   const navTabs = useMemo(() => {
     const base = [
       { id: 'tabla', label: 'Tabla General', icon: Trophy },
+      { id: 'calendario', label: 'Calendario 2027', icon: Flag },
       { id: 'prode', label: 'Mis Prodes', icon: Send },
       { id: 'resultados', label: 'Respuestas', icon: Users },
       { id: 'perfil', label: isRegisteredUser ? currentProfile?.name || 'Mi Perfil' : 'Mi Perfil', icon: UserCircle },
@@ -1066,15 +1430,10 @@ export default function App() {
       <header className="sticky top-0 z-40 bg-[#0e0e12]/90 backdrop-blur-md border-b border-zinc-800">
         <div className="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="bg-[#e10600] text-white font-black italic text-xl px-2.5 py-1 rounded-md">
-              F1
-            </div>
-            <h1 className="text-lg font-black uppercase italic">
-              Prode <span className="text-[#e10600]">Amigos</span>
-            </h1>
+            <F1MosaicLogo />
           </div>
 
-          <nav className="flex items-center gap-1">
+          <nav className="flex items-center gap-1 flex-wrap">
             {navTabs.map((tab) => {
               const Icon = tab.icon;
               return (
@@ -1096,36 +1455,141 @@ export default function App() {
 
       <main className="max-w-6xl mx-auto px-4 pt-6 space-y-6">
         {activeTab === 'tabla' && (
-          <div className="bg-[#15181e] border border-zinc-800 rounded-2xl overflow-hidden">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="bg-zinc-900 text-xs uppercase text-zinc-400 border-b border-zinc-800">
-                  <th className="py-3 px-4">Pos</th>
-                  <th className="py-3 px-4">Participante</th>
-                  <th className="py-3 px-4 text-center">Puntos</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-800/60 text-sm">
-                {leaderboard.map((row, idx) => (
-                  <tr key={row.name}>
-                    <td className="py-3 px-4 font-black">{idx + 1}</td>
-                    <td className="py-3 px-4 flex items-center gap-2.5">
-                      <UserAvatar name={row.name} photoURL={row.photoURL} size="sm" />
-                      <span>{row.name}</span>
-                      <TeamBadge teamName={row.favoriteTeam} compact />
-                    </td>
-                    <td className="py-3 px-4 text-center font-black text-[#ff4d47]">{row.totalPoints}</td>
+          <div className="space-y-6">
+            <div className="bg-[#15181e] border border-zinc-800 rounded-2xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
+                <h2 className="text-sm font-black uppercase tracking-wide text-white">Campeonato Principal</h2>
+                <span className="text-xs text-zinc-400">Excluye pretemporada</span>
+              </div>
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="bg-zinc-900 text-xs uppercase text-zinc-400 border-b border-zinc-800">
+                    <th className="py-3 px-4">Pos</th>
+                    <th className="py-3 px-4">Participante</th>
+                    <th className="py-3 px-4 text-center">Puntos</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/60 text-sm">
+                  {leaderboard.map((row, idx) => (
+                    <tr key={row.name}>
+                      <td className="py-3 px-4 font-black">{idx + 1}</td>
+                      <td className="py-3 px-4 flex items-center gap-2.5">
+                        <UserAvatar name={row.name} photoURL={row.photoURL} size="sm" />
+                        <span>{row.name}</span>
+                        <TeamBadge teamName={row.favoriteTeam} compact />
+                      </td>
+                      <td className="py-3 px-4 text-center font-black text-[#ff4d47]">{row.totalPoints}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="bg-[#15181e] border border-amber-500/30 rounded-2xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
+                <h2 className="text-sm font-black uppercase tracking-wide text-amber-300">Tabla Pretemporada (Aparte)</h2>
+                <span className="text-xs text-zinc-400">No suma al campeonato</span>
+              </div>
+              {preseasonLeaderboard.length === 0 ? (
+                <p className="p-4 text-xs text-zinc-400">Todavía no hay puntos de pretemporada cargados.</p>
+              ) : (
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="bg-zinc-900 text-xs uppercase text-zinc-400 border-b border-zinc-800">
+                      <th className="py-3 px-4">Pos</th>
+                      <th className="py-3 px-4">Participante</th>
+                      <th className="py-3 px-4 text-center">Puntos</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800/60 text-sm">
+                    {preseasonLeaderboard.map((row, idx) => (
+                      <tr key={row.name}>
+                        <td className="py-3 px-4 font-black">{idx + 1}</td>
+                        <td className="py-3 px-4 flex items-center gap-2.5">
+                          <UserAvatar name={row.name} photoURL={row.photoURL} size="sm" />
+                          <span>{row.name}</span>
+                          <TeamBadge teamName={row.favoriteTeam} compact />
+                        </td>
+                        <td className="py-3 px-4 text-center font-black text-amber-300">{row.totalPoints}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'calendario' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-black uppercase italic">Calendario Fórmula 1 2027 (Hora Argentina)</h2>
+              <span className="text-xs text-zinc-400">24 Grandes Premios · ART (UTC-3)</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {CALENDAR_2027.map((item) => {
+                const linkedRace = races.find((r) => r.calendarId === item.id);
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-[#15181e] border border-zinc-800 rounded-2xl p-4 flex items-start gap-3.5"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-700 flex items-center justify-center text-2xl shrink-0">
+                      {item.flag}
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-black text-[#e10600]">R{item.round}</span>
+                        <h3 className="font-bold text-white truncate">{item.gp}</h3>
+                        {item.sprint && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40">
+                            Sprint
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-zinc-400">{item.circuit}</p>
+                      <p className="text-xs text-zinc-300">Fechas: {item.dates}</p>
+                      <p className="text-[11px] text-zinc-400">{item.scheduleART}</p>
+                      <div className="pt-1 flex items-center gap-2">
+                        {linkedRace ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedRaceIdForForm(linkedRace.id);
+                              setActiveTab('prode');
+                            }}
+                            className="px-3 py-1 rounded-lg bg-[#e10600] text-white text-xs font-bold"
+                          >
+                            Ir al prode vinculado
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-zinc-500">Sin prode vinculado</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
         {activeTab === 'prode' && activeFormRace && (
           <form onSubmit={handleSubmitProde} className="max-w-2xl mx-auto bg-[#15181e] border border-zinc-800 rounded-2xl p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-xl font-black uppercase italic">{activeFormRace.name}</h2>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-xl font-black uppercase italic">{activeFormRace.name}</h2>
+                {activeFormRace.isPreseason && (
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold border border-amber-400 text-amber-300">
+                    Pretemporada
+                  </span>
+                )}
+                {activeFormRace.isSprint && (
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/40">
+                    Sprint
+                  </span>
+                )}
+              </div>
               <div className="flex items-center gap-2">
                 <select
                   value={selectedRaceIdForForm}
@@ -1134,7 +1598,7 @@ export default function App() {
                 >
                   {races.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.name} ({r.status})
+                      {r.name} ({r.isPreseason ? 'Pretemporada' : r.status})
                     </option>
                   ))}
                 </select>
@@ -1152,7 +1616,12 @@ export default function App() {
             )}
             {(activeFormRace.questions || []).map((q, idx) => (
               <div key={q.id} className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                <p className="font-bold text-sm">#{idx + 1} {q.text}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-bold text-sm">
+                    #{idx + 1} {q.text} · <span className="text-[#ff4d47]">{q.points || 0} pts</span>
+                  </p>
+                  {q.type === 'aproximacion' && <ApproxBadge />}
+                </div>
                 {q.type === 'multiple' ? (
                   <div className="space-y-2">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1161,22 +1630,33 @@ export default function App() {
                           key={opt}
                           type="button"
                           onClick={() => setFormAnswers((prev) => ({ ...prev, [q.id]: opt }))}
-                          className={`p-2 rounded-lg border text-xs text-left flex items-center justify-between ${
-                            formAnswers[q.id] === opt ? 'border-[#e10600] bg-[#e10600]/20 text-white' : 'border-zinc-700 text-zinc-300'
+                          className={`py-2 px-3 rounded-lg border text-xs font-bold text-left ${
+                            formAnswers[q.id] === opt
+                              ? 'border-[#e10600] bg-[#e10600]/20 text-white'
+                              : 'border-zinc-700 bg-zinc-950 text-zinc-300'
                           }`}
                         >
-                          <span>{opt}</span>
-                          {formAnswers[q.id] === opt && <Check className="w-3.5 h-3.5 text-[#e10600]" />}
+                          {opt}
                         </button>
                       ))}
                     </div>
-                    <input
-                      type="text"
-                      value={formAnswers[q.id] || ''}
-                      onChange={(e) => setFormAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                      placeholder="O escribí tu propia respuesta..."
-                      className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    />
+                  </div>
+                ) : (q.options || []).length > 0 ? (
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                    {q.options.map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        onClick={() => setFormAnswers((prev) => ({ ...prev, [q.id]: opt }))}
+                        className={`py-2 rounded-lg border text-xs font-bold ${
+                          formAnswers[q.id] === opt
+                            ? 'border-[#e10600] bg-[#e10600]/20 text-white'
+                            : 'border-zinc-700 bg-zinc-950 text-zinc-300'
+                        }`}
+                      >
+                        {opt}°
+                      </button>
+                    ))}
                   </div>
                 ) : (
                   <input
@@ -1354,25 +1834,65 @@ export default function App() {
 
             {adminSubTab === 'carreras' && (
               <div className="space-y-4">
-                <form onSubmit={handleCreateRace} className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 flex flex-wrap gap-3">
-                  <input
-                    type="text"
-                    value={newRace.name}
-                    onChange={(e) => setNewRace({ ...newRace, name: e.target.value })}
-                    placeholder="Nombre del GP"
-                    className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white"
-                  />
-                  <input
-                    type="text"
-                    value={newRace.circuit}
-                    onChange={(e) => setNewRace({ ...newRace, circuit: e.target.value })}
-                    placeholder="Circuito"
-                    className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white"
-                  />
-                  <button type="submit" className="bg-[#e10600] text-white font-bold text-sm rounded-xl px-4 py-2.5 inline-flex items-center gap-1.5">
-                    <Plus className="w-4 h-4" />
-                    Agregar GP
-                  </button>
+                <form onSubmit={handleCreateRace} className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 space-y-3">
+                  <div className="flex flex-wrap gap-3">
+                    <input
+                      type="text"
+                      value={newRace.name}
+                      onChange={(e) => setNewRace({ ...newRace, name: e.target.value })}
+                      placeholder="Nombre del GP o Pretemporada"
+                      className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white"
+                    />
+                    <input
+                      type="text"
+                      value={newRace.circuit}
+                      onChange={(e) => setNewRace({ ...newRace, circuit: e.target.value })}
+                      placeholder="Circuito"
+                      className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white"
+                    />
+                    <select
+                      value={newRace.category}
+                      onChange={(e) => setNewRace({ ...newRace, category: e.target.value })}
+                      className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white"
+                    >
+                      <option value="campeonato">Campeonato (suma tabla)</option>
+                      <option value="pretemporada">Pretemporada (tabla aparte)</option>
+                    </select>
+                    <select
+                      value={newRace.calendarId}
+                      onChange={(e) => {
+                        const calId = e.target.value;
+                        const found = CALENDAR_2027.find((c) => c.id === calId);
+                        setNewRace((prev) => ({
+                          ...prev,
+                          calendarId: calId,
+                          name: found ? found.gp : prev.name,
+                          circuit: found ? found.circuit : prev.circuit,
+                          isSprint: found ? found.sprint : prev.isSprint,
+                        }));
+                      }}
+                      className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white"
+                    >
+                      <option value="">Vincular a Calendario 2027...</option>
+                      {CALENDAR_2027.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.flag} R{c.round} · {c.gp} {c.sprint ? '(Sprint)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="inline-flex items-center gap-2 text-xs font-bold text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={newRace.isSprint}
+                        onChange={(e) => setNewRace({ ...newRace, isSprint: e.target.checked })}
+                      />
+                      Formato Sprint
+                    </label>
+                    <button type="submit" className="bg-[#e10600] text-white font-bold text-sm rounded-xl px-4 py-2.5 inline-flex items-center gap-1.5">
+                      <Plus className="w-4 h-4" />
+                      Agregar GP
+                    </button>
+                  </div>
                 </form>
 
                 {races.map((race) => (
@@ -1385,6 +1905,11 @@ export default function App() {
                       >
                         {expandedRaceId === race.id ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                         {race.name}
+                        {race.isPreseason && (
+                          <span className="px-2 py-0.5 rounded-md text-[11px] border border-amber-400 text-amber-300">
+                            Pretemporada
+                          </span>
+                        )}
                       </button>
                       <button
                         type="button"
@@ -1405,11 +1930,36 @@ export default function App() {
                     {expandedRaceId === race.id && (
                       <div className="space-y-2 pt-2 border-t border-zinc-800">
                         {(race.questions || []).map((q) => (
-                          <div key={q.id} className="flex items-center justify-between text-xs bg-zinc-900 px-3 py-2 rounded-lg">
-                            <span>{q.text}</span>
-                            <button type="button" onClick={() => handleDeleteQuestion(race, q.id)} className="text-zinc-500 hover:text-red-400">
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                          <div key={q.id} className="space-y-2 text-xs bg-zinc-900 p-3 rounded-lg">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span>{q.text} · <strong>{q.points || 0} pts</strong></span>
+                                {q.type === 'aproximacion' && <ApproxBadge />}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <label className="text-zinc-400">Pts:</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  defaultValue={q.points || 1}
+                                  onBlur={(e) => handleUpdateQuestionPoints(race, q.id, e.target.value)}
+                                  className="w-16 bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-xs text-white"
+                                />
+                                <button type="button" onClick={() => handleDeleteQuestion(race, q.id)} className="text-zinc-500 hover:text-red-400">
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-zinc-400">Opciones:</span>
+                              <input
+                                type="text"
+                                defaultValue={(q.options || []).join(', ')}
+                                onBlur={(e) => handleUpdateQuestionOptions(race, q.id, e.target.value)}
+                                placeholder="Vacío para libre o separadas por coma"
+                                className="flex-1 bg-zinc-950 border border-zinc-700 rounded px-2.5 py-1 text-xs text-white"
+                              />
+                            </div>
                           </div>
                         ))}
                         <div className="flex flex-wrap gap-2 pt-2">
@@ -1421,12 +1971,29 @@ export default function App() {
                             className="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white"
                           />
                           <input
-                            type="text"
-                            value={newQuestionDraft.optionsText}
-                            onChange={(e) => setNewQuestionDraft({ ...newQuestionDraft, optionsText: e.target.value })}
-                            placeholder="Opciones separadas por coma"
-                            className="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white"
+                            type="number"
+                            min="1"
+                            value={newQuestionDraft.points}
+                            onChange={(e) => setNewQuestionDraft({ ...newQuestionDraft, points: Number(e.target.value) || 1 })}
+                            className="w-20 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white"
                           />
+                          <select
+                            value={newQuestionDraft.presetRange}
+                            onChange={(e) => setNewQuestionDraft({ ...newQuestionDraft, presetRange: e.target.value })}
+                            className="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white"
+                          >
+                            <option value="custom">Opciones manuales</option>
+                            <option value="1-22">Posiciones 1 al 22</option>
+                          </select>
+                          {newQuestionDraft.presetRange !== '1-22' && (
+                            <input
+                              type="text"
+                              value={newQuestionDraft.optionsText}
+                              onChange={(e) => setNewQuestionDraft({ ...newQuestionDraft, optionsText: e.target.value })}
+                              placeholder="Opciones separadas por coma"
+                              className="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white"
+                            />
+                          )}
                           <button type="button" onClick={() => handleAddQuestion(race)} className="px-3 py-1.5 rounded-lg bg-zinc-100 text-zinc-950 text-xs font-bold">
                             Agregar
                           </button>
@@ -1452,6 +2019,13 @@ export default function App() {
                       placeholder="Nueva pregunta fija"
                       className="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white"
                     />
+                    <input
+                      type="number"
+                      min="1"
+                      value={newFixedDraft.points}
+                      onChange={(e) => setNewFixedDraft({ ...newFixedDraft, points: Number(e.target.value) || 1 })}
+                      className="w-20 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white"
+                    />
                     <button type="button" disabled={savingTemplate} onClick={handleAddFixedQuestion} className="px-3 py-1.5 rounded-lg bg-zinc-100 text-zinc-950 text-xs font-bold">
                       + Fija
                     </button>
@@ -1459,8 +2033,58 @@ export default function App() {
                   <div className="flex flex-wrap gap-2">
                     {fixedTemplate.map((fq) => (
                       <span key={fq.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs">
-                        {fq.text}
+                        {fq.text} ({fq.points || 0} pts)
                         <button type="button" onClick={() => handleDeleteFixedQuestion(fq.id)} className="text-zinc-500 hover:text-red-400">
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-[#15181e] border border-amber-500/30 rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black uppercase text-amber-300">
+                      Plantilla Fija Sprint ({sprintTemplate.length})
+                    </span>
+                    <span className="text-[11px] text-zinc-400">Sin preguntas extra precargadas</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      value={newSprintDraft.text}
+                      onChange={(e) => setNewSprintDraft({ ...newSprintDraft, text: e.target.value })}
+                      placeholder="Nueva pregunta extra para Sprint"
+                      className="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      value={newSprintDraft.points}
+                      onChange={(e) => setNewSprintDraft({ ...newSprintDraft, points: Number(e.target.value) || 1 })}
+                      className="w-20 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white"
+                    />
+                    <input
+                      type="text"
+                      value={newSprintDraft.optionsText}
+                      onChange={(e) => setNewSprintDraft({ ...newSprintDraft, optionsText: e.target.value })}
+                      placeholder="Opciones (coma) o vacío para libre"
+                      className="bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-1.5 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingTemplate}
+                      onClick={handleAddSprintQuestion}
+                      className="px-3 py-1.5 rounded-lg bg-amber-400 text-zinc-950 text-xs font-bold"
+                    >
+                      + Sprint
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {sprintTemplate.map((sq) => (
+                      <span key={sq.id} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-amber-500/30 text-xs">
+                        {sq.text} ({sq.points || 0} pts)
+                        <button type="button" onClick={() => handleDeleteSprintQuestion(sq.id)} className="text-zinc-500 hover:text-red-400">
                           <Trash2 className="w-3 h-3" />
                         </button>
                       </span>
