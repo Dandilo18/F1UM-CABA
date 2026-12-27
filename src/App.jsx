@@ -28,7 +28,6 @@ import {
   Eye,
   EyeOff,
   LogOut,
-  LogIn,
   Plus,
   Trash2,
   Save,
@@ -131,6 +130,7 @@ const DRIVERS_2027 = [
   'Sergio Pérez',
 ];
 
+// Solo Bahréin por defecto (las demás carreras las agregás vos como Admin)
 const CALENDAR_2027 = [
   {
     id: 'gp-01',
@@ -149,29 +149,6 @@ const CALENDAR_2027 = [
       { name: 'Carrera', day: '14 de marzo', time: '12:00' },
     ],
   },
-  { id: 'gp-02', round: 2, name: 'GP de Australia', circuit: 'Albert Park, Melbourne', date: '2027-03-07', hasSprint: false, flag: '🇦🇺', sessions: [] },
-  { id: 'gp-03', round: 3, name: 'GP de China', circuit: 'Shanghai International', date: '2027-03-14', hasSprint: true, flag: '🇨🇳', sessions: [] },
-  { id: 'gp-04', round: 4, name: 'GP de Japón', circuit: 'Suzuka', date: '2027-03-28', hasSprint: false, flag: '🇯🇵', sessions: [] },
-  { id: 'gp-05', round: 5, name: 'GP de Arabia Saudita', circuit: 'Jeddah', date: '2027-04-18', hasSprint: false, flag: '🇸🇦', sessions: [] },
-  { id: 'gp-06', round: 6, name: 'GP de Miami', circuit: 'Miami Autodrome', date: '2027-05-02', hasSprint: true, flag: '🇺🇸', sessions: [] },
-  { id: 'gp-07', round: 7, name: 'GP de Canadá', circuit: 'Montreal', date: '2027-05-23', hasSprint: true, flag: '🇨🇦', sessions: [] },
-  { id: 'gp-08', round: 8, name: 'GP de Mónaco', circuit: 'Montecarlo', date: '2027-06-06', hasSprint: false, flag: '🇲🇨', sessions: [] },
-  { id: 'gp-09', round: 9, name: 'GP de España', circuit: 'Barcelona-Cataluña', date: '2027-06-20', hasSprint: false, flag: '🇪🇸', sessions: [] },
-  { id: 'gp-10', round: 10, name: 'GP de Austria', circuit: 'Red Bull Ring', date: '2027-07-04', hasSprint: false, flag: '🇦🇹', sessions: [] },
-  { id: 'gp-11', round: 11, name: 'GP de Gran Bretaña', circuit: 'Silverstone', date: '2027-07-18', hasSprint: true, flag: '🇬🇧', sessions: [] },
-  { id: 'gp-12', round: 12, name: 'GP de Bélgica', circuit: 'Spa-Francorchamps', date: '2027-08-01', hasSprint: false, flag: '🇧🇪', sessions: [] },
-  { id: 'gp-13', round: 13, name: 'GP de Hungría', circuit: 'Hungaroring', date: '2027-08-22', hasSprint: false, flag: '🇭🇺', sessions: [] },
-  { id: 'gp-14', round: 14, name: 'GP de Países Bajos', circuit: 'Zandvoort', date: '2027-08-29', hasSprint: true, flag: '🇳🇱', sessions: [] },
-  { id: 'gp-15', round: 15, name: 'GP de Italia', circuit: 'Monza', date: '2027-09-12', hasSprint: false, flag: '🇮🇹', sessions: [] },
-  { id: 'gp-16', round: 16, name: 'GP de Madrid', circuit: 'IFEMA Madrid', date: '2027-09-19', hasSprint: false, flag: '🇪🇸', sessions: [] },
-  { id: 'gp-17', round: 17, name: 'GP de Azerbaiyán', circuit: 'Bakú', date: '2027-10-03', hasSprint: false, flag: '🇦🇿', sessions: [] },
-  { id: 'gp-18', round: 18, name: 'GP de Singapur', circuit: 'Marina Bay', date: '2027-10-10', hasSprint: true, flag: '🇸🇬', sessions: [] },
-  { id: 'gp-19', round: 19, name: 'GP de Estados Unidos', circuit: 'Austin (COTA)', date: '2027-10-24', hasSprint: false, flag: '🇺🇸', sessions: [] },
-  { id: 'gp-20', round: 20, name: 'GP de México', circuit: 'Hermanos Rodríguez', date: '2027-10-31', hasSprint: false, flag: '🇲🇽', sessions: [] },
-  { id: 'gp-21', round: 21, name: 'GP de Brasil', circuit: 'Interlagos', date: '2027-11-14', hasSprint: false, flag: '🇧🇷', sessions: [] },
-  { id: 'gp-22', round: 22, name: 'GP de Las Vegas', circuit: 'Las Vegas Strip', date: '2027-11-20', hasSprint: false, flag: '🇺🇸', sessions: [] },
-  { id: 'gp-23', round: 23, name: 'GP de Qatar', circuit: 'Lusail', date: '2027-11-28', hasSprint: false, flag: '🇶🇦', sessions: [] },
-  { id: 'gp-24', round: 24, name: 'GP de Abu Dabi', circuit: 'Yas Marina', date: '2027-12-05', hasSprint: false, flag: '🇦🇪', sessions: [] },
 ];
 
 const DEFAULT_QUESTIONS = [
@@ -226,7 +203,6 @@ export default function App() {
   const [adminSubTab, setAdminSubTab] = useState('races');
 
   // Auth Modal
-  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState('login');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
@@ -269,6 +245,8 @@ export default function App() {
     name: '',
     circuit: '',
     date: '2027-04-01',
+    flag: '🏁',
+    weekendLabel: '',
     hasSprint: false,
     locked: false,
   });
@@ -283,7 +261,7 @@ export default function App() {
     flag: '🇧🇭',
     weekendLabel: '12 al 14 de marzo',
     hasSprint: true,
-    sessions: [],
+    sessions: CALENDAR_2027[0].sessions,
   });
 
   const isAdmin = useMemo(
@@ -476,17 +454,12 @@ export default function App() {
   useEffect(() => {
     const r = races.find((item) => item.id === scheduleEditorRaceId) || races[0];
     if (!r) return;
-    const base = CALENDAR_2027.find((c) => c.id === r.id);
     setScheduleDraft({
-      date: r.date || base?.date || '',
-      flag: r.flag || base?.flag || '🏁',
-      weekendLabel: r.weekendLabel || base?.weekendLabel || r.date || '',
-      hasSprint: Boolean(r.hasSprint ?? base?.hasSprint),
-      sessions: Array.isArray(r.sessions)
-        ? r.sessions
-        : Array.isArray(base?.sessions)
-        ? base.sessions
-        : [],
+      date: r.date || '',
+      flag: r.flag || '🏁',
+      weekendLabel: r.weekendLabel || r.date || '',
+      hasSprint: Boolean(r.hasSprint),
+      sessions: Array.isArray(r.sessions) ? r.sessions : [],
     });
   }, [scheduleEditorRaceId, races]);
 
@@ -702,34 +675,44 @@ export default function App() {
     setTimeout(() => setAdminToast(''), 3500);
   };
 
-  const handleSeedCalendar = async () => {
+  // Deja SOLO Bahréin en Firestore (borra las demás carreras)
+  const handleKeepOnlyBahrain = async () => {
+    if (!isAdmin) return;
     try {
       const batch = writeBatch(db);
-      CALENDAR_2027.forEach((r) => {
-        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'races', r.id);
-        batch.set(
-          ref,
-          {
-            ...r,
-            locked: false,
-            questions: DEFAULT_QUESTIONS,
-            results: {},
-            sprintResults: {},
-          },
-          { merge: true }
-        );
+      const bahrainRef = doc(db, 'artifacts', appId, 'public', 'data', 'races', 'gp-01');
+      batch.set(
+        bahrainRef,
+        {
+          ...CALENDAR_2027[0],
+          locked: false,
+          questions: DEFAULT_QUESTIONS,
+          results: {},
+          sprintResults: {},
+        },
+        { merge: true }
+      );
+
+      races.forEach((r) => {
+        if (r.id !== 'gp-01') {
+          batch.delete(doc(db, 'artifacts', appId, 'public', 'data', 'races', r.id));
+        }
       });
+
       await batch.commit();
-      notifyAdmin('Calendario 2027 inicializado en Firestore.');
+      setScheduleEditorRaceId('gp-01');
+      setSelectedRaceId('gp-01');
+      setSelectedRankingRaceId('gp-01');
+      notifyAdmin('Listo: se borraron todas las demás carreras y quedó solo Bahréin.');
     } catch (err) {
       console.error(err);
-      notifyAdmin('Error al inicializar calendario.');
+      notifyAdmin('Error al limpiar carreras.');
     }
   };
 
   const handleCreateRace = async (e) => {
     e.preventDefault();
-    if (!newRaceForm.name.trim()) return;
+    if (!isAdmin || !newRaceForm.name.trim()) return;
     const id = `gp-${Date.now()}`;
     const nextRound = races.length + 1;
     try {
@@ -739,14 +722,26 @@ export default function App() {
         name: newRaceForm.name.trim(),
         circuit: newRaceForm.circuit.trim() || 'Circuito Oficial',
         date: newRaceForm.date,
+        flag: newRaceForm.flag.trim() || '🏁',
+        weekendLabel: newRaceForm.weekendLabel.trim() || newRaceForm.date,
         hasSprint: newRaceForm.hasSprint,
         locked: newRaceForm.locked,
+        sessions: [],
         questions: DEFAULT_QUESTIONS,
         results: {},
         sprintResults: {},
       });
-      setNewRaceForm({ name: '', circuit: '', date: '2027-04-01', hasSprint: false, locked: false });
-      notifyAdmin('Carrera creada.');
+      setNewRaceForm({
+        name: '',
+        circuit: '',
+        date: '2027-04-01',
+        flag: '🏁',
+        weekendLabel: '',
+        hasSprint: false,
+        locked: false,
+      });
+      setScheduleEditorRaceId(id);
+      notifyAdmin('Carrera creada. Ya podés cargar sus sesiones con día y horario.');
     } catch (err) {
       console.error(err);
       notifyAdmin('Error creando carrera.');
@@ -754,6 +749,7 @@ export default function App() {
   };
 
   const handleToggleLock = async (race) => {
+    if (!isAdmin) return;
     try {
       await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
         locked: !race.locked,
@@ -765,16 +761,18 @@ export default function App() {
   };
 
   const handleDeleteRace = async (raceId) => {
+    if (!isAdmin) return;
     try {
       await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', raceId));
       notifyAdmin('Carrera eliminada.');
     } catch (err) {
       console.error(err);
+      notifyAdmin('Error eliminando carrera.');
     }
   };
 
   const handleSaveRaceConfigAndResults = async () => {
-    if (!editingRaceId) return;
+    if (!isAdmin || !editingRaceId) return;
     try {
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'races', editingRaceId),
@@ -792,6 +790,7 @@ export default function App() {
   };
 
   const handleSaveSprintTemplate = async () => {
+    if (!isAdmin) return;
     try {
       await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprint'), {
         questions: sprintTemplate,
@@ -1422,15 +1421,10 @@ export default function App() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {races.map((r) => {
               const isExpanded = expandedCalendarRaceId === r.id;
-              const baseMeta = CALENDAR_2027.find((c) => c.id === r.id);
-              const flagEmoji = r.flag || baseMeta?.flag || '🏁';
-              const weekendLabel = r.weekendLabel || baseMeta?.weekendLabel || r.date;
-              const hasSprint = Boolean(r.hasSprint ?? baseMeta?.hasSprint);
-              const sessions = Array.isArray(r.sessions)
-                ? r.sessions
-                : Array.isArray(baseMeta?.sessions)
-                ? baseMeta.sessions
-                : [];
+              const flagEmoji = r.flag || '🏁';
+              const weekendLabel = r.weekendLabel || r.date;
+              const hasSprint = Boolean(r.hasSprint);
+              const sessions = Array.isArray(r.sessions) ? r.sessions : [];
 
               return (
                 <div
@@ -1580,7 +1574,7 @@ export default function App() {
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {[
-                  { id: 'races', label: 'Carreras' },
+                  { id: 'races', label: 'Carreras y Sesiones' },
                   { id: 'score', label: 'Resultados & Puntos' },
                   { id: 'sprint', label: 'Plantilla Sprint' },
                   { id: 'users', label: 'Usuarios' },
@@ -1610,13 +1604,15 @@ export default function App() {
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <button
-                    onClick={handleSeedCalendar}
-                    className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white"
+                    type="button"
+                    onClick={handleKeepOnlyBahrain}
+                    className="px-4 py-2 rounded-lg bg-red-950 hover:bg-red-900 border border-red-700 text-xs font-bold text-red-200"
                   >
-                    Sincronizar Calendario 2027 en Firestore
+                    Borrar todas las demás y dejar solo Bahréin
                   </button>
                 </div>
 
+                {/* EDITOR DE SESIONES, DÍA, HORARIO, FECHA Y SPRINT */}
                 <div className="bg-[#0b0b0d] border border-amber-500/40 rounded-xl p-4 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -1770,14 +1766,15 @@ export default function App() {
                   </div>
                 </div>
 
-                <form onSubmit={handleCreateRace} className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                {/* CREAR NUEVO GP */}
+                <form onSubmit={handleCreateRace} className="grid grid-cols-1 md:grid-cols-6 gap-3">
                   <input
                     type="text"
                     required
                     value={newRaceForm.name}
                     onChange={(e) => setNewRaceForm({ ...newRaceForm, name: e.target.value })}
                     placeholder="Nombre GP"
-                    className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                    className="md:col-span-2 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                   />
                   <input
                     type="text"
@@ -1809,6 +1806,7 @@ export default function App() {
                   </button>
                 </form>
 
+                {/* LISTA DE CARRERAS */}
                 <div className="space-y-2">
                   {races.map((r) => (
                     <div
@@ -1816,11 +1814,21 @@ export default function App() {
                       className="flex flex-wrap items-center justify-between gap-2 bg-[#0b0b0d] border border-zinc-800 rounded-lg px-3.5 py-2.5 text-xs"
                     >
                       <div>
-                        <span className="font-bold text-white">R{r.round} • {r.name}</span>
-                        <span className="text-zinc-400 ml-2">{r.date}</span>
+                        <span className="font-bold text-white">
+                          {r.flag || '🏁'} R{r.round} • {r.name}
+                        </span>
+                        <span className="text-zinc-400 ml-2">{r.weekendLabel || r.date}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <button
+                          type="button"
+                          onClick={() => setScheduleEditorRaceId(r.id)}
+                          className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-amber-300 font-bold"
+                        >
+                          Editar sesiones
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleToggleLock(r)}
                           className={`px-2.5 py-1 rounded font-bold ${
                             r.locked ? 'bg-red-900 text-red-200' : 'bg-emerald-900 text-emerald-200'
@@ -1829,6 +1837,7 @@ export default function App() {
                           {r.locked ? 'Bloqueada' : 'Abierta'}
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDeleteRace(r.id)}
                           className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-200"
                           title="Eliminar"
