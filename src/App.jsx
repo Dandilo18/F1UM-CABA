@@ -2396,20 +2396,33 @@ export default function App() {
                     Base heredada de Plantilla Carrera ({DEFAULT_QUESTIONS.length} preguntas)
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {DEFAULT_QUESTIONS.map((q, idx) => (
-                      <div
-                        key={q.id}
-                        className="flex items-center justify-between gap-2 bg-[#0b0b0d] border border-zinc-800 rounded-lg px-3 py-2 text-xs text-zinc-300"
-                      >
-                        <span className="truncate">
-                          <strong className="text-zinc-500 mr-1.5">{idx + 1}.</strong>
-                          {q.label}
-                        </span>
-                        <span className="text-[10px] font-bold text-zinc-400 shrink-0">
-                          {q.points} pts
-                        </span>
-                      </div>
-                    ))}
+                    {DEFAULT_QUESTIONS.map((q, idx) => {
+                      const opts = Array.isArray(q.options) ? q.options : [];
+                      return (
+                        <div
+                          key={q.id}
+                          className="bg-[#0b0b0d] border border-zinc-800 rounded-lg px-3 py-2.5 text-xs text-zinc-300 space-y-1.5"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="font-semibold text-white">
+                              <strong className="text-zinc-500 mr-1.5">{idx + 1}.</strong>
+                              {q.label}
+                            </span>
+                            <span className="text-[10px] font-bold text-zinc-400 shrink-0">
+                              {q.points} pts
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-zinc-400 leading-snug">
+                            <span className="text-zinc-500 font-semibold mr-1">Opciones:</span>
+                            {opts.length > 0 ? (
+                              <span>{opts.join(' • ')}</span>
+                            ) : (
+                              <span className="italic text-amber-300/90">Respuesta numérica / aproximación</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
