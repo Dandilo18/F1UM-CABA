@@ -95,33 +95,6 @@ const COUNTRY_FLAG_OPTIONS = [
   { code: 'AR', label: 'Argentina' },
 ];
 
-const GP_PRESETS_2027 = [
-  { name: 'GP de Baréin', circuit: 'Sakhir', flag: 'BH' },
-  { name: 'GP de Arabia Saudita', circuit: 'Yeda', flag: 'SA' },
-  { name: 'GP de Australia', circuit: 'Melbourne', flag: 'AU' },
-  { name: 'GP de Japón', circuit: 'Suzuka', flag: 'JP' },
-  { name: 'GP de China', circuit: 'Shanghái', flag: 'CN' },
-  { name: 'GP de Estados Unidos (Miami)', circuit: 'Miami', flag: 'US' },
-  { name: 'GP de Canadá', circuit: 'Montreal', flag: 'CA' },
-  { name: 'GP de Mónaco', circuit: 'Montecarlo', flag: 'MC' },
-  { name: 'GP de Portugal', circuit: 'Portimão', flag: 'PT' },
-  { name: 'GP de Reino Unido', circuit: 'Silverstone', flag: 'GB' },
-  { name: 'GP de Austria', circuit: 'Spielberg', flag: 'AT' },
-  { name: 'GP de Bélgica', circuit: 'Spa-Francorchamps', flag: 'BE' },
-  { name: 'GP de Hungría', circuit: 'Budapest', flag: 'HU' },
-  { name: 'GP de Italia', circuit: 'Monza', flag: 'IT' },
-  { name: 'GP de España', circuit: 'Madrid', flag: 'ES' },
-  { name: 'GP de Azerbaiyán', circuit: 'Bakú', flag: 'AZ' },
-  { name: 'GP de Turquía', circuit: 'Estambul', flag: 'TR' },
-  { name: 'GP de Singapur', circuit: 'Marina Bay', flag: 'SG' },
-  { name: 'GP de Estados Unidos (Austin)', circuit: 'Austin', flag: 'US' },
-  { name: 'GP de México', circuit: 'Ciudad de México', flag: 'MX' },
-  { name: 'GP de Brasil', circuit: 'São Paulo', flag: 'BR' },
-  { name: 'GP de Estados Unidos (Las Vegas)', circuit: 'Las Vegas', flag: 'US' },
-  { name: 'GP de Catar', circuit: 'Lusail', flag: 'QA' },
-  { name: 'GP de Emiratos Árabes Unidos', circuit: 'Abu Dabi', flag: 'AE' },
-];
-
 const normalizeCountryCode = (codeOrName) => {
   if (!codeOrName) return '';
   const cleaned = String(codeOrName).trim().toUpperCase();
@@ -183,7 +156,7 @@ const CountryFlag = ({ code, label = '', className = 'w-6 h-4' }) => {
   );
 };
 
-// --- EQUIPOS Y PILOTOS F1 2026 CON COLORES OFICIALES ---
+// --- EQUIPOS Y PILOTOS F1 2026 ---
 const F1_TEAMS = [
   { id: 'ferrari', name: 'Ferrari', color: '#E8002D', text: 'text-red-400', bg: 'bg-[#E8002D]/15', border: 'border-[#E8002D]/40' },
   { id: 'mclaren', name: 'McLaren', color: '#FF8000', text: 'text-orange-400', bg: 'bg-[#FF8000]/15', border: 'border-[#FF8000]/40' },
@@ -324,6 +297,35 @@ const buildBaseFixedQuestions = (lineups = DEFAULT_TEAM_LINEUPS_2026) => {
   ];
 };
 
+// GP de Bahréin base (12 al 14 de marzo, formato Sprint)
+const BAHRAIN_SEED_RACE = {
+  id: 'gp-bahrein-2026',
+  name: 'GP de Bahréin',
+  circuit: 'Sakhir',
+  flag: 'BH',
+  date: '2026-03-14',
+  weekendLabel: '12 al 14 de marzo',
+  hasSprint: true,
+  status: 'Abierto',
+  sessions: [
+    { id: 's-fp1', day: 'Jueves', name: 'Práctica Libre 1', time: '09:30 ARG' },
+    { id: 's-sq', day: 'Viernes', name: 'Clasificación Sprint', time: '12:30 ARG' },
+    { id: 's-sprint', day: 'Sábado', name: 'Carrera Sprint', time: '10:00 ARG' },
+    { id: 's-qualy', day: 'Sábado', name: 'Clasificación', time: '14:00 ARG' },
+    { id: 's-race', day: 'Domingo', name: 'Carrera', time: '13:00 ARG' },
+  ],
+  questions: buildBaseFixedQuestions(DEFAULT_TEAM_LINEUPS_2026).map((q, idx) => ({
+    id: `q-bh-fixed-${idx}`,
+    text: q.text,
+    type: q.type,
+    points: q.points,
+    options: q.options,
+    isFixed: true,
+    correctAnswer: '',
+  })),
+  createdAt: 1741800000000,
+};
+
 const getTeamMeta = (teamName) => {
   if (!teamName) return null;
   return F1_TEAMS.find((t) => t.name.toLowerCase() === teamName.toLowerCase()) || null;
@@ -430,14 +432,6 @@ const calculateAnswerScore = (question, answerValue, manualPointsMap = {}) => {
     manualPointsMap[question.id] !== null &&
     manualPointsMap[question.id] !== undefined;
 
-  if (question.type === 'aproximacion') {
-    const pts = hasManual ? Number(manualPointsMap[question.id]) : 0;
-    if (!hasManual) return { points: 0, status: 'pending' };
-    if (pts >= question.points) return { points: pts, status: 'exact' };
-    if (pts > 0) return { points: pts, status: 'partial' };
-    return { points: 0, status: 'wrong' };
-  }
-
   if (hasManual) {
     const pts = Number(manualPointsMap[question.id]);
     if (pts >= question.points) return { points: pts, status: 'exact' };
@@ -445,9 +439,8 @@ const calculateAnswerScore = (question, answerValue, manualPointsMap = {}) => {
     return { points: 0, status: 'wrong' };
   }
 
-  if (!question.correctAnswer) {
-    return { points: 0, status: 'pending' };
-  }
+  if (question.type === 'aproximacion') return { points: 0, status: 'pending' };
+  if (!question.correctAnswer) return { points: 0, status: 'pending' };
 
   if (
     answerValue &&
@@ -484,15 +477,13 @@ const StatusBadge = ({ status }) => {
 };
 
 export default function App() {
-  // --- ESTADOS DE AUTENTICACIÓN Y DATOS ---
   const [user, setUser] = useState(null);
   const [profiles, setProfiles] = useState([]);
   const [races, setRaces] = useState([]);
   const [predictions, setPredictions] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // --- CALENDARIO DESPLEGABLE Y EDITOR DE SESIONES ---
-  const [expandedCalendarRaceId, setExpandedCalendarRaceId] = useState('');
+  const [expandedCalendarRaceId, setExpandedCalendarRaceId] = useState(BAHRAIN_SEED_RACE.id);
   const [scheduleRaceId, setScheduleRaceId] = useState('');
   const [scheduleDraft, setScheduleDraft] = useState({
     date: '',
@@ -507,7 +498,6 @@ export default function App() {
     time: '',
   });
 
-  // --- MODAL DE AUTENTICACIÓN ---
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login');
   const [authForm, setAuthForm] = useState({
@@ -520,7 +510,6 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
 
-  // --- EDITOR DE MI PERFIL ---
   const [profileDraft, setProfileDraft] = useState({
     name: '',
     favoriteTeam: 'Ferrari',
@@ -529,26 +518,20 @@ export default function App() {
   });
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // --- NAVEGACIÓN Y UI ---
   const [activeTab, setActiveTab] = useState('tabla');
   const [toast, setToast] = useState(null);
 
-  // --- FORMULARIO PRODE ---
   const [selectedRaceIdForForm, setSelectedRaceIdForForm] = useState('');
   const [participantName, setParticipantName] = useState('');
   const [formAnswers, setFormAnswers] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // --- RESPUESTAS Y RESULTADOS ---
   const [selectedRaceIdForResults, setSelectedRaceIdForResults] = useState('');
-
-  // --- PANEL ADMIN ---
   const [adminSubTab, setAdminSubTab] = useState('puntuar');
   const [selectedRaceIdForAdmin, setSelectedRaceIdForAdmin] = useState('');
   const [expandedRaceId, setExpandedRaceId] = useState('');
 
   const [newRace, setNewRace] = useState({
-    presetKey: '',
     name: '',
     circuit: '',
     flag: 'BH',
@@ -584,7 +567,6 @@ export default function App() {
     setTimeout(() => setToast(null), 3800);
   };
 
-  // --- 1. AUTENTICACIÓN FIREBASE ---
   useEffect(() => {
     const initAuth = async () => {
       try {
@@ -604,7 +586,6 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // --- 2. SUSCRIPCIONES A FIRESTORE ---
   useEffect(() => {
     if (!user) return;
 
@@ -626,42 +607,22 @@ export default function App() {
       }
     );
 
-    const unsubPreds = onSnapshot(
-      predsRef,
-      (snapshot) => {
-        const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setPredictions(list);
-      },
-      (err) => {
-        console.error('Error leyendo predicciones:', err);
-      }
-    );
+    const unsubPreds = onSnapshot(predsRef, (snapshot) => {
+      setPredictions(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+    });
 
-    const unsubProfiles = onSnapshot(
-      profilesRef,
-      (snapshot) => {
-        const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-        setProfiles(list);
-      },
-      (err) => {
-        console.error('Error leyendo perfiles:', err);
-      }
-    );
+    const unsubProfiles = onSnapshot(profilesRef, (snapshot) => {
+      setProfiles(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+    });
 
     const templateRef = doc(db, 'artifacts', appId, 'public', 'data', 'config', 'fixedQuestions');
-    const unsubTemplate = onSnapshot(
-      templateRef,
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data();
-          if (Array.isArray(data?.lineups)) setTeamLineups(data.lineups);
-          if (Array.isArray(data?.questions)) setFixedTemplate(data.questions);
-        }
-      },
-      (err) => {
-        console.error('Error leyendo plantilla de preguntas fijas:', err);
+    const unsubTemplate = onSnapshot(templateRef, (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (Array.isArray(data?.lineups)) setTeamLineups(data.lineups);
+        if (Array.isArray(data?.questions)) setFixedTemplate(data.questions);
       }
-    );
+    });
 
     return () => {
       unsubRaces();
@@ -671,13 +632,17 @@ export default function App() {
     };
   }, [user]);
 
+  const displayedRaces = useMemo(() => {
+    if (races.length > 0) return races;
+    return [BAHRAIN_SEED_RACE];
+  }, [races]);
+
   const currentProfile = useMemo(() => {
     if (!user) return null;
     return profiles.find((p) => p.id === user.uid) || null;
   }, [user, profiles]);
 
   const isRegisteredUser = Boolean(user && !user.isAnonymous);
-
   const isAdminUser = Boolean(
     isRegisteredUser &&
       user?.email &&
@@ -685,9 +650,7 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (activeTab === 'admin' && !isAdminUser) {
-      setActiveTab('tabla');
-    }
+    if (activeTab === 'admin' && !isAdminUser) setActiveTab('tabla');
   }, [activeTab, isAdminUser]);
 
   useEffect(() => {
@@ -698,49 +661,17 @@ export default function App() {
         favoriteDriver: currentProfile.favoriteDriver || 'Franco Colapinto',
         photoURL: currentProfile.photoURL || '',
       });
-      if (currentProfile.name && !participantName) {
-        setParticipantName(currentProfile.name);
-      }
+      if (currentProfile.name && !participantName) setParticipantName(currentProfile.name);
     }
   }, [currentProfile]);
 
   useEffect(() => {
-    if (!selectedRaceIdForForm) return;
-    const myPred = predictions.find((p) => {
-      if (p.raceId !== selectedRaceIdForForm) return false;
-      if (isRegisteredUser && p.userId === user.uid) return true;
-      if (
-        participantName.trim() &&
-        p.participant &&
-        p.participant.trim().toLowerCase() === participantName.trim().toLowerCase()
-      ) {
-        return true;
-      }
-      return false;
-    });
-    if (myPred && myPred.answers) {
-      setFormAnswers(myPred.answers);
-    }
-  }, [selectedRaceIdForForm, isRegisteredUser, user]);
-
-  useEffect(() => {
-    if (races.length === 0) return;
-    if (!selectedRaceIdForForm) {
-      const openRace = races.find((r) => r.status === 'Abierto') || races[races.length - 1];
-      setSelectedRaceIdForForm(openRace.id);
-    }
-    if (!selectedRaceIdForResults) {
-      const finishedRace =
-        [...races].reverse().find((r) => r.status === 'Finalizado') || races[0];
-      setSelectedRaceIdForResults(finishedRace.id);
-    }
-    if (!selectedRaceIdForAdmin) {
-      setSelectedRaceIdForAdmin(races[races.length - 1].id);
-    }
-    if (!scheduleRaceId) {
-      setScheduleRaceId(races[0].id);
-    }
-  }, [races]);
+    if (displayedRaces.length === 0) return;
+    if (!selectedRaceIdForForm) setSelectedRaceIdForForm(displayedRaces[0].id);
+    if (!selectedRaceIdForResults) setSelectedRaceIdForResults(displayedRaces[0].id);
+    if (!selectedRaceIdForAdmin) setSelectedRaceIdForAdmin(displayedRaces[0].id);
+    if (!scheduleRaceId && races.length > 0) setScheduleRaceId(races[0].id);
+  }, [displayedRaces, races]);
 
   useEffect(() => {
     const target = races.find((r) => r.id === scheduleRaceId);
@@ -757,12 +688,8 @@ export default function App() {
 
   const knownParticipants = useMemo(() => {
     const set = new Set();
-    profiles.forEach((p) => {
-      if (p.name) set.add(p.name.trim());
-    });
-    predictions.forEach((p) => {
-      if (p.participant) set.add(p.participant.trim());
-    });
+    profiles.forEach((p) => p.name && set.add(p.name.trim()));
+    predictions.forEach((p) => p.participant && set.add(p.participant.trim()));
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [profiles, predictions]);
 
@@ -784,7 +711,6 @@ export default function App() {
 
   const leaderboard = useMemo(() => {
     const stats = {};
-
     const ensureEntry = (name, extra = {}) => {
       const key = name.trim().toLowerCase();
       if (!stats[key]) {
@@ -800,61 +726,43 @@ export default function App() {
           racePoints: {},
           racesPlayed: 0,
           wins: 0,
-          podiums: 0,
           exactHits: 0,
         };
-      } else {
-        const matchedProfile =
-          (extra.userId && profileByUid[extra.userId]) || profileByName[key] || null;
-        if (matchedProfile) {
-          stats[key].name = matchedProfile.name || stats[key].name;
-          stats[key].favoriteTeam = matchedProfile.favoriteTeam || stats[key].favoriteTeam;
-          stats[key].favoriteDriver = matchedProfile.favoriteDriver || stats[key].favoriteDriver;
-          stats[key].photoURL = matchedProfile.photoURL || stats[key].photoURL;
-        }
       }
       return key;
     };
 
     knownParticipants.forEach((name) => ensureEntry(name));
 
-    races.forEach((race) => {
+    displayedRaces.forEach((race) => {
       const racePreds = predictions.filter((p) => p.raceId === race.id);
       if (racePreds.length === 0) return;
-
       const raceScores = [];
-
       racePreds.forEach((pred) => {
         const key = ensureEntry(pred.participant, {
           userId: pred.userId,
           favoriteTeam: pred.favoriteTeam,
           favoriteDriver: pred.favoriteDriver,
         });
-
         let raceTotal = 0;
         let exactCount = 0;
-
         (race.questions || []).forEach((q) => {
-          const val = pred.answers ? pred.answers[q.id] : '';
-          const res = calculateAnswerScore(q, val, pred.manualPoints);
+          const res = calculateAnswerScore(q, pred.answers?.[q.id] || '', pred.manualPoints);
           raceTotal += res.points;
           if (res.status === 'exact') exactCount += 1;
         });
-
         stats[key].racePoints[race.id] = raceTotal;
         stats[key].racesPlayed += 1;
         stats[key].totalPoints += raceTotal;
         stats[key].exactHits += exactCount;
         raceScores.push({ key, raceTotal });
       });
-
       if (race.status === 'Finalizado' && raceScores.length > 0) {
         raceScores.sort((a, b) => b.raceTotal - a.raceTotal);
         const topScore = raceScores[0].raceTotal;
         if (topScore > 0) {
-          raceScores.forEach((entry, idx) => {
+          raceScores.forEach((entry) => {
             if (entry.raceTotal === topScore) stats[entry.key].wins += 1;
-            if (idx < 3 && entry.raceTotal > 0) stats[entry.key].podiums += 1;
           });
         }
       }
@@ -865,24 +773,7 @@ export default function App() {
       if (b.wins !== a.wins) return b.wins - a.wins;
       return b.exactHits - a.exactHits;
     });
-  }, [races, predictions, knownParticipants, profileByName, profileByUid]);
-
-  const myStats = useMemo(() => {
-    const nameKey = (currentProfile?.name || participantName || '').trim().toLowerCase();
-    const entry = leaderboard.find(
-      (r) =>
-        (isRegisteredUser && r.userId === user?.uid) ||
-        (nameKey && r.name.toLowerCase() === nameKey)
-    );
-    const rank = entry ? leaderboard.indexOf(entry) + 1 : null;
-    return {
-      rank,
-      totalPoints: entry?.totalPoints || 0,
-      racesPlayed: entry?.racesPlayed || 0,
-      wins: entry?.wins || 0,
-      exactHits: entry?.exactHits || 0,
-    };
-  }, [leaderboard, currentProfile, participantName, isRegisteredUser, user]);
+  }, [displayedRaces, predictions, knownParticipants, profileByName, profileByUid]);
 
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
@@ -890,11 +781,6 @@ export default function App() {
     setAuthBusy(true);
     try {
       if (authMode === 'register') {
-        if (!authForm.name.trim()) {
-          setAuthError('Ingresá tu nombre o apodo visible.');
-          setAuthBusy(false);
-          return;
-        }
         const cred = await createUserWithEmailAndPassword(
           auth,
           authForm.email.trim(),
@@ -903,7 +789,7 @@ export default function App() {
         const profilePayload = {
           id: cred.user.uid,
           email: cred.user.email,
-          name: authForm.name.trim(),
+          name: authForm.name.trim() || 'Piloto F1',
           favoriteTeam: authForm.favoriteTeam,
           favoriteDriver: authForm.favoriteDriver,
           updatedAt: Date.now(),
@@ -913,65 +799,41 @@ export default function App() {
           profilePayload
         );
         setShowAuthModal(false);
-        showToast(`¡Bienvenido, ${profilePayload.name}! Tu perfil ya está activo.`);
+        showToast(`¡Bienvenido, ${profilePayload.name}!`);
       } else {
         await signInWithEmailAndPassword(auth, authForm.email.trim(), authForm.password);
         setShowAuthModal(false);
-        showToast('Sesión iniciada correctamente.');
+        showToast('Sesión iniciada.');
       }
     } catch (err) {
-      console.error('Auth error:', err);
-      const code = err?.code || '';
-      if (code === 'auth/email-already-in-use') {
-        setAuthError('Ese email ya está registrado. Probá iniciar sesión.');
-      } else if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
-        setAuthError('Email o contraseña incorrectos.');
-      } else if (code === 'auth/weak-password') {
-        setAuthError('La contraseña debe tener al menos 6 caracteres.');
-      } else {
-        setAuthError('No se pudo completar la operación. Revisá los datos e intentá de nuevo.');
-      }
+      setAuthError('Revisá tu email y contraseña.');
     } finally {
       setAuthBusy(false);
     }
   };
 
   const handleLogout = async () => {
-    try {
-      await signOut(auth);
-      await signInAnonymously(auth);
-      setActiveTab('tabla');
-      showToast('Sesión cerrada');
-    } catch (err) {
-      console.error(err);
-    }
+    await signOut(auth);
+    await signInAnonymously(auth);
+    setActiveTab('tabla');
+    showToast('Sesión cerrada');
   };
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
-    if (!user || !isRegisteredUser) {
-      setShowAuthModal(true);
-      return;
-    }
-    if (!profileDraft.name.trim()) {
-      showToast('El nombre no puede estar vacío', 'error');
-      return;
-    }
+    if (!isRegisteredUser) return;
     setSavingProfile(true);
     try {
       await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'profiles', user.uid), {
         id: user.uid,
         email: user.email,
-        name: profileDraft.name.trim(),
+        name: profileDraft.name.trim() || 'Piloto F1',
         favoriteTeam: profileDraft.favoriteTeam,
         favoriteDriver: profileDraft.favoriteDriver,
         photoURL: profileDraft.photoURL || '',
         updatedAt: Date.now(),
       });
-      showToast('Perfil actualizado correctamente');
-    } catch (err) {
-      console.error(err);
-      showToast('Error al guardar el perfil', 'error');
+      showToast('Perfil guardado');
     } finally {
       setSavingProfile(false);
     }
@@ -980,60 +842,25 @@ export default function App() {
   const handlePhotoFileChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-      showToast('Seleccioná un archivo de imagen válido', 'error');
-      return;
-    }
-    try {
-      const compressed = await compressImageToBase64(file);
-      setProfileDraft((prev) => ({ ...prev, photoURL: compressed }));
-      showToast('Foto lista. Tocá "Guardar Cambios" para aplicarla.');
-    } catch (err) {
-      console.error(err);
-      showToast('No se pudo procesar la imagen', 'error');
-    }
-  };
-
-  const handleFormRaceChange = (raceId) => {
-    setSelectedRaceIdForForm(raceId);
-    setFormAnswers({});
+    const compressed = await compressImageToBase64(file);
+    setProfileDraft((prev) => ({ ...prev, photoURL: compressed }));
   };
 
   const handleSubmitProde = async (e) => {
     e.preventDefault();
-    if (!user) return;
-    const race = races.find((r) => r.id === selectedRaceIdForForm);
-    if (!race) return;
-
+    const race = displayedRaces.find((r) => r.id === selectedRaceIdForForm);
+    if (!race || race.status !== 'Abierto') return;
     const cleanName = (currentProfile?.name || participantName || '').trim();
     if (!cleanName) {
-      showToast('Iniciá sesión o ingresá tu nombre para enviar el prode', 'error');
+      showToast('Ingresá tu nombre', 'error');
       return;
     }
-
-    if (race.status !== 'Abierto') {
-      showToast('Este GP ya no recibe pronósticos', 'error');
-      return;
-    }
-
-    const questions = race.questions || [];
-    const unanswered = questions.filter(
-      (q) => !formAnswers[q.id] || String(formAnswers[q.id]).trim() === ''
-    );
-
-    if (unanswered.length > 0) {
-      showToast(`Te faltan responder ${unanswered.length} pregunta(s)`, 'error');
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       const predId = isRegisteredUser
         ? `${race.id}__${user.uid}`
         : `${race.id}__${normalizeId(cleanName)}`;
-      const existingPred = predictions.find((p) => p.id === predId);
-
-      const payload = {
+      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'predictions', predId), {
         id: predId,
         raceId: race.id,
         userId: isRegisteredUser ? user.uid : null,
@@ -1041,40 +868,44 @@ export default function App() {
         favoriteTeam: currentProfile?.favoriteTeam || '',
         favoriteDriver: currentProfile?.favoriteDriver || '',
         answers: formAnswers,
-        manualPoints: existingPred ? existingPred.manualPoints || {} : {},
+        manualPoints: {},
         submittedAt: Date.now(),
-      };
-
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'predictions', predId), payload);
-      showToast(`¡Prode de ${cleanName} guardado para ${race.name}!`);
-      setSelectedRaceIdForResults(race.id);
+      });
+      showToast(`Prode guardado para ${race.name}`);
       setActiveTab('resultados');
-    } catch (err) {
-      console.error('Error guardando prode:', err);
-      showToast('Hubo un error al guardar tu prode', 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // --- ACCIONES DEL ADMIN ---
+  const handleKeepOnlyBahrain = async () => {
+    if (!isAdminUser) return;
+    try {
+      const batch = fsWriteBatch(db);
+      races.forEach((r) => {
+        if (r.id !== BAHRAIN_SEED_RACE.id) {
+          batch.delete(doc(db, 'artifacts', appId, 'public', 'data', 'races', r.id));
+        }
+      });
+      batch.set(
+        doc(db, 'artifacts', appId, 'public', 'data', 'races', BAHRAIN_SEED_RACE.id),
+        BAHRAIN_SEED_RACE
+      );
+      await batch.commit();
+      setScheduleRaceId(BAHRAIN_SEED_RACE.id);
+      setSelectedRaceIdForAdmin(BAHRAIN_SEED_RACE.id);
+      setConfirmModal(null);
+      showToast('En Firestore quedó solo el GP de Bahréin (Sprint)');
+    } catch (err) {
+      console.error(err);
+      showToast('Error al dejar solo Bahréin', 'error');
+    }
+  };
+
   const handleCreateRace = async (e) => {
     e.preventDefault();
-    if (!isAdminUser || !newRace.name.trim()) {
-      showToast('Poné un nombre para el Gran Premio', 'error');
-      return;
-    }
+    if (!isAdminUser || !newRace.name.trim()) return;
     const id = `${normalizeId(newRace.name)}-${Date.now().toString().slice(-4)}`;
-    const inheritedFixedQuestions = fixedTemplate.map((fq, idx) => ({
-      id: `q-${Date.now()}-fixed-${idx}`,
-      text: fq.text,
-      type: fq.type || 'multiple',
-      points: Number(fq.points) || 1,
-      options: fq.options || [],
-      isFixed: true,
-      correctAnswer: '',
-    }));
-
     const raceObj = {
       id,
       name: newRace.name.trim(),
@@ -1083,64 +914,43 @@ export default function App() {
       date: newRace.date,
       weekendLabel: newRace.weekendLabel.trim() || newRace.date,
       hasSprint: Boolean(newRace.hasSprint),
-      sessions: [],
       status: newRace.status,
-      questions: inheritedFixedQuestions,
+      sessions: [],
+      questions: fixedTemplate.map((fq, idx) => ({
+        id: `q-${Date.now()}-fixed-${idx}`,
+        text: fq.text,
+        type: fq.type || 'multiple',
+        points: Number(fq.points) || 1,
+        options: fq.options || [],
+        isFixed: true,
+        correctAnswer: '',
+      })),
       createdAt: Date.now(),
     };
-    try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', id), raceObj);
-      setNewRace({
-        presetKey: '',
-        name: '',
-        circuit: '',
-        flag: 'BH',
-        date: new Date().toISOString().split('T')[0],
-        weekendLabel: '',
-        hasSprint: false,
-        status: 'Abierto',
-      });
-      setExpandedRaceId(id);
-      setSelectedRaceIdForAdmin(id);
-      setScheduleRaceId(id);
-      showToast(`${raceObj.name} creado con ${inheritedFixedQuestions.length} preguntas fijas`);
-    } catch (err) {
-      console.error(err);
-      showToast('Error al crear la carrera', 'error');
-    }
-  };
-
-  const handleClearAllRaces = async () => {
-    if (!isAdminUser) return;
-    try {
-      const batch = fsWriteBatch(db);
-      races.forEach((r) => {
-        batch.delete(doc(db, 'artifacts', appId, 'public', 'data', 'races', r.id));
-      });
-      await batch.commit();
-      setScheduleRaceId('');
-      setSelectedRaceIdForAdmin('');
-      setConfirmModal(null);
-      showToast('Se borraron todas las carreras. Ya podés cargarlas vos.');
-    } catch (err) {
-      console.error(err);
-      showToast('Error al borrar carreras', 'error');
-    }
+    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', id), raceObj);
+    setNewRace({
+      name: '',
+      circuit: '',
+      flag: 'BH',
+      date: new Date().toISOString().split('T')[0],
+      weekendLabel: '',
+      hasSprint: false,
+      status: 'Abierto',
+    });
+    setScheduleRaceId(id);
+    showToast(`${raceObj.name} creado`);
   };
 
   const handleAddSessionToDraft = () => {
-    if (!newSessionDraft.name.trim() || !newSessionDraft.time.trim()) {
-      showToast('Completá el nombre y el horario de la sesión', 'error');
-      return;
-    }
+    if (!newSessionDraft.name.trim() || !newSessionDraft.time.trim()) return;
     setScheduleDraft((prev) => ({
       ...prev,
       sessions: [
         ...prev.sessions,
         {
           id: `s-${Date.now()}`,
-          name: newSessionDraft.name.trim(),
           day: newSessionDraft.day,
+          name: newSessionDraft.name.trim(),
           time: newSessionDraft.time.trim(),
         },
       ],
@@ -1148,387 +958,96 @@ export default function App() {
     setNewSessionDraft({ name: '', day: 'Viernes', time: '' });
   };
 
-  const handleRemoveSessionFromDraft = (sessionId) => {
-    setScheduleDraft((prev) => ({
-      ...prev,
-      sessions: prev.sessions.filter((s) => s.id !== sessionId),
-    }));
-  };
-
   const handleSaveRaceSchedule = async () => {
     if (!isAdminUser || !scheduleRaceId) return;
     const target = races.find((r) => r.id === scheduleRaceId);
     if (!target) return;
-    try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', target.id), {
-        ...target,
-        date: scheduleDraft.date,
-        flag: normalizeCountryCode(scheduleDraft.flag) || 'BH',
-        weekendLabel: scheduleDraft.weekendLabel.trim() || scheduleDraft.date,
-        hasSprint: Boolean(scheduleDraft.hasSprint),
-        sessions: scheduleDraft.sessions,
-      });
-      showToast(`Fecha, Sprint y sesiones guardados en ${target.name}`);
-    } catch (err) {
-      console.error(err);
-      showToast('Error al guardar sesiones', 'error');
-    }
-  };
-
-  const handleAddFixedQuestion = async () => {
-    if (!isAdminUser || !newFixedDraft.text.trim()) {
-      showToast('Escribí el texto de la pregunta fija', 'error');
-      return;
-    }
-    const opts =
-      newFixedDraft.type === 'multiple'
-        ? newFixedDraft.optionsText
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : [];
-    if (newFixedDraft.type === 'multiple' && opts.length < 2) {
-      showToast('Agregá al menos 2 opciones separadas por coma', 'error');
-      return;
-    }
-
-    const updated = [
-      ...fixedTemplate,
-      {
-        id: `fixed-${Date.now()}`,
-        text: newFixedDraft.text.trim(),
-        type: newFixedDraft.type,
-        points: Number(newFixedDraft.points) || 1,
-        options: opts,
-        isFixed: true,
-      },
-    ];
-    setSavingTemplate(true);
-    try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'fixedQuestions'), {
-        questions: updated,
-        lineups: teamLineups,
-        updatedAt: Date.now(),
-      });
-      setFixedTemplate(updated);
-      setNewFixedDraft({ text: '', type: 'multiple', points: 3, optionsText: '' });
-      showToast('Pregunta fija guardada en la plantilla');
-    } catch (err) {
-      console.error(err);
-      showToast('Error al guardar pregunta fija', 'error');
-    } finally {
-      setSavingTemplate(false);
-    }
-  };
-
-  const handleDeleteFixedQuestion = async (fixedId) => {
-    if (!isAdminUser) return;
-    const updated = fixedTemplate.filter((q) => q.id !== fixedId);
-    setSavingTemplate(true);
-    try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'fixedQuestions'), {
-        questions: updated,
-        lineups: teamLineups,
-        updatedAt: Date.now(),
-      });
-      setFixedTemplate(updated);
-      showToast('Pregunta fija quitada de la plantilla');
-    } catch (err) {
-      console.error(err);
-      showToast('Error al quitar pregunta fija', 'error');
-    } finally {
-      setSavingTemplate(false);
-    }
-  };
-
-  const handleUpdateLineupDriver = (teamName, slotIdx, newDriverName) => {
-    setTeamLineups((prev) =>
-      prev.map((l) => {
-        if (l.team !== teamName) return l;
-        const nextDrivers = [...l.drivers];
-        nextDrivers[slotIdx] = newDriverName;
-        return { ...l, drivers: nextDrivers };
-      })
-    );
-  };
-
-  const handleSaveLineupsToTemplate = async () => {
-    if (!isAdminUser) return;
-    const extraCustomFixed = fixedTemplate.filter(
-      (q) =>
-        !q.id.startsWith('fixed-pole') &&
-        !q.id.startsWith('fixed-q11') &&
-        !q.id.startsWith('fixed-q17') &&
-        !q.id.startsWith('fixed-p1') &&
-        !q.id.startsWith('fixed-p2') &&
-        !q.id.startsWith('fixed-p3') &&
-        !q.id.startsWith('fixed-fl') &&
-        !q.id.startsWith('fixed-gain') &&
-        !q.id.startsWith('fixed-lose') &&
-        !q.id.startsWith('fixed-dotd') &&
-        !q.id.startsWith('fixed-pitstop') &&
-        !q.id.startsWith('fixed-team-pts') &&
-        !q.id.startsWith('fixed-h2h-') &&
-        !q.id.startsWith('fixed-dnf-count') &&
-        !q.id.startsWith('fixed-lapped-count')
-    );
-    const updatedQuestions = [...buildBaseFixedQuestions(teamLineups), ...extraCustomFixed];
-    setSavingTemplate(true);
-    try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'fixedQuestions'), {
-        lineups: teamLineups,
-        questions: updatedQuestions,
-        updatedAt: Date.now(),
-      });
-      setFixedTemplate(updatedQuestions);
-      showToast('Alineación y preguntas fijas actualizadas');
-    } catch (err) {
-      console.error(err);
-      showToast('Error al guardar cambios de pilotos', 'error');
-    } finally {
-      setSavingTemplate(false);
-    }
-  };
-
-  const handleSyncFixedToRace = async (race) => {
-    if (!isAdminUser) return;
-    const bonusQuestions = (race.questions || []).filter((q) => !q.isFixed);
-    const existingFixedMap = new Map(
-      (race.questions || []).filter((q) => q.isFixed).map((q) => [q.text.trim().toLowerCase(), q])
-    );
-
-    const syncedFixed = fixedTemplate.map((fq, idx) => {
-      const prev = existingFixedMap.get(fq.text.trim().toLowerCase());
-      return {
-        id: prev?.id || `q-${race.id}-fixed-${idx}`,
-        text: fq.text,
-        type: fq.type || 'multiple',
-        points: Number(fq.points) || 1,
-        options: fq.options || [],
-        isFixed: true,
-        correctAnswer: prev?.correctAnswer || '',
-      };
+    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', target.id), {
+      ...target,
+      date: scheduleDraft.date,
+      flag: normalizeCountryCode(scheduleDraft.flag) || 'BH',
+      weekendLabel: scheduleDraft.weekendLabel.trim() || scheduleDraft.date,
+      hasSprint: Boolean(scheduleDraft.hasSprint),
+      sessions: scheduleDraft.sessions,
     });
-
-    try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
-        ...race,
-        questions: [...syncedFixed, ...bonusQuestions],
-      });
-      showToast(`Preguntas fijas sincronizadas en ${race.name}`);
-    } catch (err) {
-      console.error(err);
-      showToast('Error al sincronizar preguntas fijas', 'error');
-    }
-  };
-
-  const handleUpdateRaceStatus = async (race, newStatus) => {
-    if (!isAdminUser) return;
-    try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
-        ...race,
-        status: newStatus,
-      });
-      showToast(`Estado de ${race.name} cambiado a ${newStatus}`);
-    } catch (err) {
-      console.error(err);
-      showToast('Error al actualizar el estado', 'error');
-    }
-  };
-
-  const handleDeleteRace = async (race) => {
-    if (!isAdminUser) return;
-    try {
-      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id));
-      const associated = predictions.filter((p) => p.raceId === race.id);
-      for (const pred of associated) {
-        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'predictions', pred.id));
-      }
-      setConfirmModal(null);
-      showToast(`${race.name} eliminado`);
-    } catch (err) {
-      console.error(err);
-      showToast('Error al eliminar la carrera', 'error');
-    }
-  };
-
-  const handleAddQuestion = async (race) => {
-    if (!isAdminUser || !newQuestionDraft.text.trim()) {
-      showToast('Escribí el texto de la pregunta', 'error');
-      return;
-    }
-
-    const opts =
-      newQuestionDraft.type === 'multiple'
-        ? newQuestionDraft.optionsText
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean)
-        : [];
-
-    if (newQuestionDraft.type === 'multiple' && opts.length < 2) {
-      showToast('Agregá al menos 2 opciones separadas por coma', 'error');
-      return;
-    }
-
-    const newQ = {
-      id: `q-${Date.now()}`,
-      text: newQuestionDraft.text.trim(),
-      type: newQuestionDraft.type,
-      points: Number(newQuestionDraft.points) || 1,
-      options: opts,
-      isFixed: newQuestionDraft.category === 'fixed',
-      correctAnswer: '',
-    };
-
-    try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
-        ...race,
-        questions: [...(race.questions || []), newQ],
-      });
-      setNewQuestionDraft({
-        text: '',
-        type: 'multiple',
-        points: 3,
-        optionsText: '',
-        category: 'bonus',
-      });
-      showToast(newQ.isFixed ? 'Pregunta fija agregada a la carrera' : 'Pregunta bonus agregada');
-    } catch (err) {
-      console.error(err);
-      showToast('Error al agregar pregunta', 'error');
-    }
-  };
-
-  const handleDeleteQuestion = async (race, qId) => {
-    if (!isAdminUser) return;
-    const updated = (race.questions || []).filter((q) => q.id !== qId);
-    try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
-        ...race,
-        questions: updated,
-      });
-      showToast('Pregunta eliminada');
-    } catch (err) {
-      console.error(err);
-      showToast('Error al eliminar pregunta', 'error');
-    }
+    showToast(`Guardado ${target.name}`);
   };
 
   const handleSetCorrectAnswer = async (race, qId, answerValue) => {
     if (!isAdminUser) return;
-    const updatedQuestions = (race.questions || []).map((q) =>
+    const updated = (race.questions || []).map((q) =>
       q.id === qId ? { ...q, correctAnswer: answerValue } : q
     );
-    try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
-        ...race,
-        questions: updatedQuestions,
-      });
-      showToast('Respuesta oficial actualizada');
-    } catch (err) {
-      console.error(err);
-      showToast('Error al actualizar respuesta', 'error');
-    }
+    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
+      ...race,
+      questions: updated,
+    });
+    showToast('Respuesta oficial guardada');
   };
 
   const handleSetManualPoints = async (pred, qId, ptsValue) => {
     if (!isAdminUser) return;
-    const parsed = ptsValue === '' ? '' : Math.max(0, Number(ptsValue));
-    const newManual = { ...(pred.manualPoints || {}) };
-    if (parsed === '') {
-      delete newManual[qId];
-    } else {
-      newManual[qId] = parsed;
-    }
-    try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'predictions', pred.id), {
-        ...pred,
-        manualPoints: newManual,
-      });
-    } catch (err) {
-      console.error(err);
-      showToast('Error al guardar puntaje', 'error');
-    }
+    const nextManual = { ...(pred.manualPoints || {}) };
+    if (ptsValue === '') delete nextManual[qId];
+    else nextManual[qId] = Math.max(0, Number(ptsValue));
+    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'predictions', pred.id), {
+      ...pred,
+      manualPoints: nextManual,
+    });
   };
 
-  const activeFormRace = races.find((r) => r.id === selectedRaceIdForForm);
-  const activeResultRace = races.find((r) => r.id === selectedRaceIdForResults);
-  const activeAdminRace = races.find((r) => r.id === selectedRaceIdForAdmin);
+  const activeFormRace = displayedRaces.find((r) => r.id === selectedRaceIdForForm);
+  const activeResultRace = displayedRaces.find((r) => r.id === selectedRaceIdForResults);
+  const activeAdminRace = displayedRaces.find((r) => r.id === selectedRaceIdForAdmin);
 
   const sortedResultsForRace = useMemo(() => {
     if (!activeResultRace) return [];
-    const racePreds = predictions.filter((p) => p.raceId === activeResultRace.id);
-
-    return racePreds
+    return predictions
+      .filter((p) => p.raceId === activeResultRace.id)
       .map((pred) => {
         let total = 0;
         const details = {};
         (activeResultRace.questions || []).forEach((q) => {
-          const val = pred.answers ? pred.answers[q.id] : '';
-          const res = calculateAnswerScore(q, val, pred.manualPoints);
+          const res = calculateAnswerScore(q, pred.answers?.[q.id] || '', pred.manualPoints);
           total += res.points;
-          details[q.id] = { value: val, ...res };
+          details[q.id] = { value: pred.answers?.[q.id] || '', ...res };
         });
         return { ...pred, totalRacePoints: total, details };
       })
       .sort((a, b) => b.totalRacePoints - a.totalRacePoints);
   }, [activeResultRace, predictions]);
 
-  const adminRacePreds = useMemo(() => {
-    if (!activeAdminRace) return [];
-    return predictions
-      .filter((p) => p.raceId === activeAdminRace.id)
-      .sort((a, b) => a.participant.localeCompare(b.participant));
-  }, [activeAdminRace, predictions]);
-
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0b0d10] text-white flex flex-col items-center justify-center p-4">
-        <div className="w-12 h-12 rounded-full border-4 border-zinc-800 border-t-[#e10600] animate-spin mb-4" />
-        <p className="text-zinc-400 text-sm tracking-widest uppercase font-semibold">
-          Cargando telemetría de F1UM CABA...
-        </p>
+      <div className="min-h-screen bg-[#0b0d10] text-white flex items-center justify-center">
+        <div className="w-10 h-10 rounded-full border-4 border-zinc-800 border-t-[#e10600] animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0d10] text-zinc-100 font-sans selection:bg-[#e10600] selection:text-white pb-16">
+    <div className="min-h-screen bg-[#0b0d10] text-zinc-100 pb-16">
       {toast && (
-        <div className="fixed bottom-5 right-5 z-50">
-          <div
-            className={`flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium ${
-              toast.type === 'error'
-                ? 'bg-red-950/95 border-red-500/40 text-red-100'
-                : 'bg-zinc-900/95 border-emerald-500/40 text-emerald-100'
-            }`}
-          >
-            {toast.type === 'error' ? (
-              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            )}
-            {toast.message}
-          </div>
+        <div className="fixed bottom-5 right-5 z-50 bg-zinc-900 border border-emerald-500/40 text-emerald-100 px-4 py-3 rounded-xl text-sm font-medium shadow-2xl">
+          {toast.message}
         </div>
       )}
 
       {confirmModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#17171f] border border-zinc-700/80 rounded-2xl p-6 max-w-md w-full shadow-2xl">
-            <h3 className="text-lg font-bold text-white mb-2">{confirmModal.title}</h3>
-            <p className="text-sm text-zinc-400 mb-6">{confirmModal.message}</p>
-            <div className="flex items-center justify-end gap-3">
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+          <div className="bg-[#17171f] border border-zinc-700 rounded-2xl p-6 max-w-md w-full space-y-4">
+            <h3 className="text-lg font-bold text-white">{confirmModal.title}</h3>
+            <p className="text-sm text-zinc-400">{confirmModal.message}</p>
+            <div className="flex justify-end gap-3">
               <button
                 onClick={() => setConfirmModal(null)}
-                className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-300 bg-zinc-800 hover:bg-zinc-700 transition"
+                className="px-4 py-2 rounded-lg bg-zinc-800 text-sm font-semibold"
               >
                 Cancelar
               </button>
               <button
                 onClick={confirmModal.onConfirm}
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-white bg-[#e10600] hover:bg-red-700 transition"
+                className="px-4 py-2 rounded-lg bg-[#e10600] text-white text-sm font-bold"
               >
                 {confirmModal.confirmText || 'Confirmar'}
               </button>
@@ -1538,1443 +1057,609 @@ export default function App() {
       )}
 
       {showAuthModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#17171f] border border-zinc-700/80 rounded-2xl p-6 max-w-md w-full shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="bg-[#e10600] text-white font-black italic text-sm px-2 py-0.5 rounded">
-                  F1
-                </div>
-                <h3 className="text-lg font-black uppercase italic text-white">
-                  {authMode === 'login' ? 'Iniciar Sesión' : 'Crear Perfil'}
-                </h3>
-              </div>
-              <button
-                onClick={() => setShowAuthModal(false)}
-                className="text-zinc-400 hover:text-white p-1"
-              >
-                <XCircle className="w-5 h-5" />
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-[#17171f] border border-zinc-700 rounded-2xl p-6 max-w-md w-full space-y-4">
+            <div className="flex justify-between items-center">
+              <h3 className="text-lg font-black uppercase italic text-white">
+                {authMode === 'login' ? 'Iniciar Sesión' : 'Crear Perfil'}
+              </h3>
+              <button onClick={() => setShowAuthModal(false)}>
+                <XCircle className="w-5 h-5 text-zinc-400" />
               </button>
             </div>
-
-            <div className="flex gap-1 p-1 rounded-xl bg-zinc-900 border border-zinc-800 mb-5">
+            <div className="flex gap-1 p-1 rounded-xl bg-zinc-900">
               <button
                 type="button"
-                onClick={() => {
-                  setAuthMode('login');
-                  setAuthError('');
-                }}
-                className={`flex-1 py-2 rounded-lg text-xs font-bold transition ${
-                  authMode === 'login' ? 'bg-[#e10600] text-white' : 'text-zinc-400 hover:text-white'
+                onClick={() => setAuthMode('login')}
+                className={`flex-1 py-2 rounded-lg text-xs font-bold ${
+                  authMode === 'login' ? 'bg-[#e10600] text-white' : 'text-zinc-400'
                 }`}
               >
-                Ya tengo cuenta
+                Ingresar
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setAuthMode('register');
-                  setAuthError('');
-                }}
-                className={`flex-1 py-2 rounded-lg text-xs font-bold transition ${
-                  authMode === 'register'
-                    ? 'bg-[#e10600] text-white'
-                    : 'text-zinc-400 hover:text-white'
+                onClick={() => setAuthMode('register')}
+                className={`flex-1 py-2 rounded-lg text-xs font-bold ${
+                  authMode === 'register' ? 'bg-[#e10600] text-white' : 'text-zinc-400'
                 }`}
               >
                 Registrarme
               </button>
             </div>
-
-            <form onSubmit={handleAuthSubmit} className="space-y-3.5">
+            <form onSubmit={handleAuthSubmit} className="space-y-3">
               {authMode === 'register' && (
-                <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
-                    Nombre / Apodo
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={authForm.name}
-                    onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
-                    placeholder="Tu nombre"
-                    className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                  />
-                </div>
+                <input
+                  type="text"
+                  required
+                  value={authForm.name}
+                  onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
+                  placeholder="Tu nombre"
+                  className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm"
+                />
               )}
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
-                  Email
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
-                  <input
-                    type="email"
-                    required
-                    value={authForm.email}
-                    onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
-                    placeholder="tu@email.com"
-                    className="w-full bg-zinc-900 border border-zinc-700 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
-                  Contraseña
-                </label>
-                <div className="relative">
-                  <KeyRound className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={authForm.password}
-                    onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
-                    placeholder="Mínimo 6 caracteres"
-                    className="w-full bg-zinc-900 border border-zinc-700 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                  />
-                </div>
-              </div>
-
-              {authMode === 'register' && (
-                <div className="grid grid-cols-2 gap-3 pt-1">
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
-                      Equipo Favorito
-                    </label>
-                    <select
-                      value={authForm.favoriteTeam}
-                      onChange={(e) => setAuthForm({ ...authForm, favoriteTeam: e.target.value })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-2.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#e10600]"
-                    >
-                      {F1_TEAMS.map((t) => (
-                        <option key={t.id} value={t.name}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-1">
-                      Piloto Favorito
-                    </label>
-                    <select
-                      value={authForm.favoriteDriver}
-                      onChange={(e) => setAuthForm({ ...authForm, favoriteDriver: e.target.value })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-2.5 py-2.5 text-xs text-white focus:outline-none focus:border-[#e10600]"
-                    >
-                      {F1_DRIVERS_2026.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {authError && (
-                <p className="text-xs text-red-400 font-medium bg-red-950/50 border border-red-500/30 rounded-lg px-3 py-2">
-                  {authError}
-                </p>
-              )}
-
+              <input
+                type="email"
+                required
+                value={authForm.email}
+                onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
+                placeholder="Email"
+                className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={authForm.password}
+                onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
+                placeholder="Contraseña"
+                className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm"
+              />
+              {authError && <p className="text-xs text-red-400">{authError}</p>}
               <button
                 type="submit"
                 disabled={authBusy}
-                className="w-full py-3 rounded-xl bg-[#e10600] hover:bg-red-700 text-white font-black uppercase tracking-wider text-xs transition shadow-lg shadow-red-900/30 disabled:opacity-50"
+                className="w-full py-3 rounded-xl bg-[#e10600] text-white font-black uppercase text-xs"
               >
-                {authBusy ? 'Procesando...' : authMode === 'login' ? 'Entrar a mi cuenta' : 'Crear mi perfil F1'}
+                {authBusy ? 'Cargando...' : 'Confirmar'}
               </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* HEADER F1UM CABA */}
-      <header className="sticky top-0 z-40 bg-[#0e0e12]/90 backdrop-blur-md border-b border-zinc-800/80">
+      <header className="sticky top-0 z-40 bg-[#0e0e12]/90 backdrop-blur-md border-b border-zinc-800">
         <div className="h-1 bg-gradient-to-r from-[#e10600] via-red-500 to-zinc-900" />
-        <div className="max-w-6xl mx-auto px-4 sm:px-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3.5 gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/f1-logo.jpg"
-                  alt="F1UM CABA"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                  className="w-9 h-9 rounded-lg object-cover border border-zinc-700"
-                />
-                <div>
-                  <h1 className="text-lg sm:text-xl font-black tracking-tight uppercase leading-none text-white">
-                    F1UM <span className="text-[#e10600]">CABA</span>
-                  </h1>
-                  <p className="text-[11px] text-zinc-400 uppercase tracking-widest font-semibold mt-0.5">
-                    Temporada 2026 • {races.length} GP cargados
-                  </p>
-                </div>
-              </div>
-
-              {!isRegisteredUser && (
-                <button
-                  onClick={() => {
-                    setAuthMode('login');
-                    setShowAuthModal(true);
-                  }}
-                  className="sm:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 text-xs font-bold text-white border border-zinc-700"
-                >
-                  <UserCircle className="w-4 h-4 text-[#e10600]" />
-                  Ingresar
-                </button>
-              )}
+        <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <img
+              src="/f1-logo.jpg"
+              alt="F1UM CABA"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+              className="w-9 h-9 rounded-lg object-cover border border-zinc-700"
+            />
+            <div>
+              <h1 className="text-lg font-black uppercase leading-none text-white">
+                F1UM <span className="text-[#e10600]">CABA</span>
+              </h1>
+              <p className="text-[11px] text-zinc-400 uppercase tracking-widest font-semibold">
+                Temporada 2026
+              </p>
             </div>
-
-            <nav className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
-              {[
-                { id: 'tabla', label: 'Tabla General', icon: Trophy },
-                { id: 'calendario', label: 'Calendario', icon: Calendar },
-                { id: 'prode', label: 'Mis Prodes', icon: Send },
-                { id: 'resultados', label: 'Respuestas', icon: Users },
-                {
-                  id: 'perfil',
-                  label: isRegisteredUser ? currentProfile?.name || 'Mi Perfil' : 'Mi Perfil',
-                  icon: UserCircle,
-                },
-                ...(isAdminUser ? [{ id: 'admin', label: 'Admin', icon: ShieldCheck }] : []),
-              ].map((tab) => {
-                const Icon = tab.icon;
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${
-                      active
-                        ? 'bg-[#e10600] text-white shadow-lg shadow-red-900/30'
-                        : 'text-zinc-400 hover:text-white hover:bg-zinc-800/70'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="max-w-[110px] truncate">{tab.label}</span>
-                  </button>
-                );
-              })}
-
-              {isRegisteredUser ? (
-                <button
-                  onClick={handleLogout}
-                  title="Cerrar sesión"
-                  className="hidden sm:inline-flex items-center justify-center p-2 ml-1 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-zinc-800/70 transition"
-                >
-                  <LogOut className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  onClick={() => {
-                    setAuthMode('login');
-                    setShowAuthModal(true);
-                  }}
-                  className="hidden sm:inline-flex items-center gap-1.5 ml-2 px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white border border-zinc-700 transition"
-                >
-                  Ingresar
-                </button>
-              )}
-            </nav>
           </div>
+
+          <nav className="flex items-center gap-1 overflow-x-auto">
+            {[
+              { id: 'tabla', label: 'Tabla General', icon: Trophy },
+              { id: 'calendario', label: 'Calendario', icon: Calendar },
+              { id: 'prode', label: 'Mis Prodes', icon: Send },
+              { id: 'resultados', label: 'Respuestas', icon: Users },
+              { id: 'perfil', label: currentProfile?.name || 'Mi Perfil', icon: UserCircle },
+              ...(isAdminUser ? [{ id: 'admin', label: 'Admin', icon: ShieldCheck }] : []),
+            ].map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap ${
+                    activeTab === tab.id ? 'bg-[#e10600] text-white' : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {tab.label}
+                </button>
+              );
+            })}
+            {isRegisteredUser ? (
+              <button onClick={handleLogout} className="p-2 text-zinc-400 hover:text-red-400">
+                <LogOut className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  setAuthMode('login');
+                  setShowAuthModal(true);
+                }}
+                className="px-3 py-2 rounded-lg bg-zinc-800 text-xs font-bold text-white"
+              >
+                Ingresar
+              </button>
+            )}
+          </nav>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
-        {/* ================= VISTA 1: TABLA GENERAL ================= */}
+      <main className="max-w-6xl mx-auto px-4 pt-6 space-y-6">
         {activeTab === 'tabla' && (
-          <div className="space-y-8">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-6">
+            <div className="flex justify-between items-end">
               <div>
-                <h2 className="text-2xl sm:text-3xl font-black uppercase italic tracking-tight text-white">
-                  Campeonato General
-                </h2>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Puntaje acumulado automático carrera a carrera. {races.length} GP registrados.
-                </p>
+                <h2 className="text-2xl font-black uppercase italic text-white">Tabla General</h2>
+                <p className="text-sm text-zinc-400">Posiciones acumuladas de la temporada.</p>
               </div>
               <button
                 onClick={() => setActiveTab('prode')}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#e10600] hover:bg-red-700 text-white font-bold text-sm transition shadow-lg shadow-red-900/25"
+                className="px-4 py-2 rounded-xl bg-[#e10600] text-white text-xs font-bold"
               >
-                <Send className="w-4 h-4" />
-                Mis Prodes
+                Cargar Prode
               </button>
             </div>
 
             {leaderboard.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:items-end md:pb-4">
-                {leaderboard.slice(0, 3).map((player, index) => {
-                  const isFirst = index === 0;
-                  const isSecond = index === 1;
-                  const styles = isFirst
-                    ? 'border-amber-400/50 bg-gradient-to-br from-amber-500/15 via-[#15181e] to-[#15181e] shadow-amber-900/10 md:order-2 md:-translate-y-4 md:pb-8'
-                    : isSecond
-                    ? 'border-zinc-300/40 bg-gradient-to-br from-zinc-300/10 via-[#15181e] to-[#15181e] md:order-1 md:-translate-y-1 md:pb-6'
-                    : 'border-orange-600/40 bg-gradient-to-br from-orange-700/15 via-[#15181e] to-[#15181e] md:order-3 md:translate-y-3';
-                  const badgeColor = isFirst
-                    ? 'bg-amber-400 text-zinc-950'
-                    : isSecond
-                    ? 'bg-zinc-200 text-zinc-950'
-                    : 'bg-orange-500 text-zinc-950';
-
-                  return (
-                    <div
-                      key={player.name}
-                      className={`relative rounded-2xl border p-5 shadow-xl overflow-hidden ${styles}`}
-                    >
-                      <div className="flex items-start justify-between">
-                        <span
-                          className={`inline-flex items-center justify-center w-8 h-8 rounded-lg font-black text-sm italic ${badgeColor}`}
-                        >
-                          P{index + 1}
-                        </span>
-                        <Trophy
-                          className={`w-6 h-6 ${
-                            isFirst
-                              ? 'text-amber-400'
-                              : isSecond
-                              ? 'text-zinc-300'
-                              : 'text-orange-500'
-                          }`}
-                        />
-                      </div>
-                      <div className="mt-4">
-                        <div className="flex items-center gap-3">
-                          <UserAvatar name={player.name} photoURL={player.photoURL} size="md" />
-                          <h3 className="text-xl font-black text-white truncate">{player.name}</h3>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                          <TeamBadge teamName={player.favoriteTeam} compact />
-                          {player.favoriteDriver && (
-                            <span className="text-[10px] text-zinc-400 font-medium">
-                              {player.favoriteDriver}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-baseline gap-2 mt-2.5">
-                          <span className="text-3xl font-black italic text-white">
-                            {player.totalPoints}
-                          </span>
-                          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                            pts
-                          </span>
-                        </div>
-                      </div>
-                      <div className="mt-4 pt-3 border-t border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
-                        <span>
-                          Victorias GP: <strong className="text-zinc-200">{player.wins}</strong>
-                        </span>
-                        <span>
-                          Aciertos plenos:{' '}
-                          <strong className="text-zinc-200">{player.exactHits}</strong>
-                        </span>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {leaderboard.slice(0, 3).map((player, idx) => (
+                  <div
+                    key={player.name}
+                    className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 flex items-center justify-between"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="w-8 h-8 rounded-lg bg-amber-400 text-zinc-950 font-black italic flex items-center justify-center text-sm">
+                        P{idx + 1}
+                      </span>
+                      <UserAvatar name={player.name} photoURL={player.photoURL} size="md" />
+                      <div>
+                        <p className="font-black text-white">{player.name}</p>
+                        <TeamBadge teamName={player.favoriteTeam} compact />
                       </div>
                     </div>
-                  );
-                })}
+                    <span className="text-2xl font-black italic text-white">
+                      {player.totalPoints}
+                    </span>
+                  </div>
+                ))}
               </div>
             )}
 
-            <div className="bg-[#15181e] border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl">
-              <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
-                <h3 className="font-bold uppercase tracking-wider text-xs text-zinc-300 flex items-center gap-2">
-                  <Flag className="w-4 h-4 text-[#e10600]" />
-                  Posiciones Completas
-                </h3>
-                <span className="text-xs text-zinc-500">{leaderboard.length} participantes</span>
-              </div>
-
-              {leaderboard.length === 0 ? (
-                <div className="p-10 text-center text-zinc-400">
-                  Todavía no hay prodes cargados. ¡Sé el primero en enviar el tuyo!
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-zinc-900/70 text-[11px] uppercase tracking-wider text-zinc-400 border-b border-zinc-800">
-                        <th className="py-3 px-4 w-16 text-center">Pos</th>
-                        <th className="py-3 px-4">Participante</th>
-                        <th className="py-3 px-4 text-center">Puntos</th>
-                        <th className="py-3 px-4 text-center hidden sm:table-cell">GP Ganados</th>
-                        {races.map((r) => (
-                          <th
-                            key={r.id}
-                            className="py-3 px-3 text-center whitespace-nowrap max-w-[120px] truncate"
-                            title={r.name}
-                          >
-                            {r.name.replace(/^GP de\s+/i, '')}
-                          </th>
+            <div className="bg-[#15181e] border border-zinc-800 rounded-2xl overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="bg-zinc-900 text-[11px] uppercase text-zinc-400 border-b border-zinc-800">
+                    <th className="py-3 px-4">Pos</th>
+                    <th className="py-3 px-4">Participante</th>
+                    <th className="py-3 px-4 text-center">Puntos</th>
+                    {displayedRaces.map((r) => (
+                      <th key={r.id} className="py-3 px-4 text-center">
+                        {r.name.replace(/^GP de\s+/i, '')}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800">
+                  {leaderboard.length === 0 ? (
+                    <tr>
+                      <td colSpan={3 + displayedRaces.length} className="p-8 text-center text-zinc-400">
+                        Todavía no hay prodes cargados.
+                      </td>
+                    </tr>
+                  ) : (
+                    leaderboard.map((row, idx) => (
+                      <tr key={row.name}>
+                        <td className="py-3 px-4 font-black italic">#{idx + 1}</td>
+                        <td className="py-3 px-4 font-bold text-white flex items-center gap-2">
+                          <UserAvatar name={row.name} photoURL={row.photoURL} size="sm" />
+                          {row.name}
+                        </td>
+                        <td className="py-3 px-4 text-center font-black text-[#ff4d47]">
+                          {row.totalPoints}
+                        </td>
+                        {displayedRaces.map((r) => (
+                          <td key={r.id} className="py-3 px-4 text-center text-zinc-300">
+                            {row.racePoints[r.id] ?? '—'}
+                          </td>
                         ))}
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-zinc-800/60 text-sm">
-                      {leaderboard.map((row, idx) => (
-                        <tr key={row.name} className="hover:bg-zinc-800/40 transition-colors">
-                          <td className="py-3.5 px-4 text-center">
-                            <span
-                              className={`inline-flex items-center justify-center w-7 h-7 rounded-md font-black italic text-xs ${
-                                idx === 0
-                                  ? 'bg-amber-400 text-zinc-950'
-                                  : idx === 1
-                                  ? 'bg-zinc-200 text-zinc-950'
-                                  : idx === 2
-                                  ? 'bg-orange-500 text-zinc-950'
-                                  : 'bg-zinc-800 text-zinc-300'
-                              }`}
-                            >
-                              {idx + 1}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 font-bold text-white whitespace-nowrap">
-                            <div className="flex items-center gap-2.5">
-                              <UserAvatar name={row.name} photoURL={row.photoURL} size="sm" />
-                              <div className="flex flex-col">
-                                <span>{row.name}</span>
-                                {(row.favoriteTeam || row.favoriteDriver) && (
-                                  <div className="flex items-center gap-1.5 mt-0.5">
-                                    <TeamBadge teamName={row.favoriteTeam} compact />
-                                    {row.favoriteDriver && (
-                                      <span className="text-[10px] text-zinc-500 font-medium">
-                                        {row.favoriteDriver}
-                                      </span>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3.5 px-4 text-center">
-                            <span className="inline-block px-3 py-1 rounded-lg bg-[#e10600]/15 text-[#ff4d47] border border-[#e10600]/30 font-black italic">
-                              {row.totalPoints}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4 text-center text-zinc-300 font-semibold hidden sm:table-cell">
-                            {row.wins}
-                          </td>
-                          {races.map((r) => {
-                            const pts = row.racePoints[r.id];
-                            return (
-                              <td
-                                key={r.id}
-                                className="py-3.5 px-3 text-center font-medium text-zinc-300"
-                              >
-                                {pts !== undefined ? (
-                                  <span
-                                    className={pts > 0 ? 'text-white font-semibold' : 'text-zinc-500'}
-                                  >
-                                    {pts}
-                                  </span>
-                                ) : (
-                                  <span className="text-zinc-600">—</span>
-                                )}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         )}
 
-        {/* ================= VISTA 1.5: CALENDARIO DESPLEGABLE ================= */}
         {activeTab === 'calendario' && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-2xl sm:text-3xl font-black uppercase italic tracking-tight text-white">
-                Calendario
-              </h2>
-              <p className="text-sm text-zinc-400 mt-1">
-                Tocá un Gran Premio para desplegar sus sesiones, días y horarios.
+              <h2 className="text-2xl font-black uppercase italic text-white">Calendario</h2>
+              <p className="text-sm text-zinc-400">
+                Tocá un Gran Premio para desplegar todas las sesiones con día y horario.
               </p>
             </div>
-            {races.length === 0 ? (
-              <div className="bg-[#15181e] border border-zinc-800 rounded-2xl p-8 text-center text-zinc-400">
-                Todavía no hay carreras cargadas.
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {races.map((r, idx) => {
-                  const isOpen = expandedCalendarRaceId === r.id;
-                  return (
-                    <div
-                      key={r.id}
-                      className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 flex flex-col justify-between gap-3"
-                    >
-                      <div>
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-2.5">
-                            <CountryFlag code={r.flag} label={r.name} className="w-7 h-5" />
-                            <div>
-                              <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500">
-                                Ronda {idx + 1}
-                              </span>
-                              <h3 className="text-base font-black text-white leading-tight">
-                                {r.name}
-                              </h3>
-                              <p className="text-xs text-zinc-400">{r.circuit}</p>
-                            </div>
-                          </div>
-                          <StatusBadge status={r.status} />
-                        </div>
-                        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-300">
-                          <span className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800">
-                            {r.weekendLabel || r.date}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {displayedRaces.map((r, idx) => {
+                const isOpen = expandedCalendarRaceId === r.id;
+                return (
+                  <div
+                    key={r.id}
+                    className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <CountryFlag code={r.flag} label={r.name} className="w-7 h-5" />
+                        <div>
+                          <span className="text-[10px] font-black uppercase text-zinc-500">
+                            Ronda {idx + 1}
                           </span>
-                          {r.hasSprint && (
-                            <span className="px-2.5 py-1 rounded-lg bg-amber-400/15 border border-amber-400/40 text-amber-300 font-bold text-[11px]">
-                              Sprint
-                            </span>
-                          )}
+                          <h3 className="text-base font-black text-white">{r.name}</h3>
+                          <p className="text-xs text-zinc-400">{r.circuit}</p>
                         </div>
-                        {isOpen && (
-                          <div className="mt-4 pt-3 border-t border-zinc-800 space-y-2">
-                            {(r.sessions || []).length === 0 ? (
-                              <p className="text-xs text-zinc-500 italic">Sin sesiones cargadas.</p>
-                            ) : (
-                              (r.sessions || []).map((s) => (
-                                <div
-                                  key={s.id}
-                                  className="flex items-center justify-between text-xs bg-zinc-900/70 border border-zinc-800 rounded-lg px-3 py-2"
-                                >
-                                  <span className="font-semibold text-white">
-                                    {s.day} • {s.name}
-                                  </span>
-                                  <span className="text-amber-300 font-bold">{s.time}</span>
-                                </div>
-                              ))
-                            )}
-                          </div>
+                      </div>
+                      <StatusBadge status={r.status} />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-200 font-semibold">
+                        {r.weekendLabel || r.date}
+                      </span>
+                      {r.hasSprint && (
+                        <span className="px-3 py-1 rounded-lg bg-amber-400 text-zinc-950 text-xs font-black uppercase">
+                          Formato Sprint
+                        </span>
+                      )}
+                    </div>
+
+                    {isOpen && (
+                      <div className="pt-2 border-t border-zinc-800 space-y-2">
+                        {(r.sessions || []).length === 0 ? (
+                          <p className="text-xs text-zinc-500 italic">Sin sesiones cargadas.</p>
+                        ) : (
+                          (r.sessions || []).map((s) => (
+                            <div
+                              key={s.id}
+                              className="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs"
+                            >
+                              <span className="font-semibold text-white">
+                                {s.day} • {s.name}
+                              </span>
+                              <span className="text-amber-300 font-bold">{s.time}</span>
+                            </div>
+                          ))
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setExpandedCalendarRaceId(isOpen ? '' : r.id)}
-                        className="w-full py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-zinc-200 flex items-center justify-center gap-1.5"
-                      >
-                        {isOpen ? (
-                          <ChevronUp className="w-4 h-4" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4" />
-                        )}
-                        {isOpen ? 'Ocultar sesiones' : 'Ver sesiones y horarios'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setExpandedCalendarRaceId(isOpen ? '' : r.id)}
+                      className="w-full py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold flex items-center justify-center gap-1.5"
+                    >
+                      {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                      {isOpen ? 'Ocultar sesiones' : 'Ver sesiones'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
-        {/* ================= VISTA 2: MIS PRODES ================= */}
-        {activeTab === 'prode' && (
-          <div className="max-w-2xl mx-auto space-y-6">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-black uppercase italic tracking-tight text-white">
-                Mis Prodes
-              </h2>
-              <p className="text-sm text-zinc-400 mt-1">
-                Elegí el Gran Premio abierto y completá tus pronósticos antes de la clasificación.
-              </p>
+        {activeTab === 'prode' && activeFormRace && (
+          <form
+            onSubmit={handleSubmitProde}
+            className="max-w-2xl mx-auto bg-[#15181e] border border-zinc-800 rounded-2xl p-6 space-y-5"
+          >
+            <div className="flex items-center gap-3">
+              <CountryFlag code={activeFormRace.flag} className="w-7 h-5" />
+              <div>
+                <h2 className="text-xl font-black uppercase italic text-white">
+                  {activeFormRace.name}
+                </h2>
+                <p className="text-xs text-zinc-400">
+                  {activeFormRace.weekendLabel || activeFormRace.date}
+                </p>
+              </div>
             </div>
 
-            {races.length === 0 ? (
-              <div className="bg-[#15181e] border border-zinc-800 rounded-2xl p-8 text-center text-zinc-400">
-                Todavía no hay carreras cargadas. El administrador debe crear la primera fecha.
-              </div>
-            ) : (
-              <form
-                onSubmit={handleSubmitProde}
-                className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 sm:p-6 space-y-6 shadow-2xl"
+            {!isRegisteredUser && (
+              <input
+                type="text"
+                value={participantName}
+                onChange={(e) => setParticipantName(e.target.value)}
+                placeholder="Tu nombre"
+                className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-3 text-sm"
+              />
+            )}
+
+            <div className="space-y-4">
+              {(activeFormRace.questions || []).map((q, idx) => (
+                <div key={q.id} className="p-4 rounded-xl bg-zinc-900/70 border border-zinc-800 space-y-2.5">
+                  <p className="text-sm font-bold text-white">
+                    #{idx + 1} {q.text} <span className="text-xs text-zinc-400">({q.points} pts)</span>
+                  </p>
+                  {q.type === 'multiple' ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(q.options || []).map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setFormAnswers((prev) => ({ ...prev, [q.id]: opt }))}
+                          className={`text-left px-3 py-2 rounded-lg border text-xs font-semibold ${
+                            formAnswers[q.id] === opt
+                              ? 'bg-[#e10600]/20 border-[#e10600] text-white'
+                              : 'bg-zinc-950 border-zinc-800 text-zinc-300'
+                          }`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      value={formAnswers[q.id] || ''}
+                      onChange={(e) =>
+                        setFormAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                      }
+                      placeholder="Tu aproximación..."
+                      className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-3 rounded-xl bg-[#e10600] text-white font-black uppercase text-sm"
+            >
+              {isSubmitting ? 'Enviando...' : 'Enviar Prode'}
+            </button>
+          </form>
+        )}
+
+        {activeTab === 'resultados' && activeResultRace && (
+          <div className="space-y-4">
+            <h2 className="text-2xl font-black uppercase italic text-white">
+              Ranking — {activeResultRace.name}
+            </h2>
+            <div className="bg-[#15181e] border border-zinc-800 rounded-2xl overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="bg-zinc-900 text-[11px] uppercase text-zinc-400 border-b border-zinc-800">
+                    <th className="py-3 px-4">Pos</th>
+                    <th className="py-3 px-4">Participante</th>
+                    <th className="py-3 px-4 text-center">Pts GP</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800">
+                  {sortedResultsForRace.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="p-8 text-center text-zinc-400">
+                        Sin respuestas todavía.
+                      </td>
+                    </tr>
+                  ) : (
+                    sortedResultsForRace.map((row, idx) => (
+                      <tr key={row.id}>
+                        <td className="py-3 px-4 font-black">#{idx + 1}</td>
+                        <td className="py-3 px-4 font-bold text-white">{row.participant}</td>
+                        <td className="py-3 px-4 text-center font-black text-[#ff4d47]">
+                          {row.totalRacePoints}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'perfil' && (
+          <div className="max-w-xl mx-auto bg-[#15181e] border border-zinc-800 rounded-2xl p-6 space-y-4">
+            <h2 className="text-xl font-black uppercase italic text-white">Mi Perfil</h2>
+            {!isRegisteredUser ? (
+              <button
+                onClick={() => setShowAuthModal(true)}
+                className="px-5 py-2.5 rounded-xl bg-[#e10600] text-white text-sm font-bold"
               >
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-zinc-300 mb-2">
-                    Gran Premio
+                Iniciar sesión o registrarme
+              </button>
+            ) : (
+              <form onSubmit={handleSaveProfile} className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <UserAvatar name={profileDraft.name} photoURL={profileDraft.photoURL} size="lg" />
+                  <label className="text-xs font-bold text-[#e10600] cursor-pointer">
+                    Cambiar foto
+                    <input type="file" accept="image/*" onChange={handlePhotoFileChange} className="hidden" />
                   </label>
+                </div>
+                <input
+                  type="text"
+                  value={profileDraft.name}
+                  onChange={(e) => setProfileDraft({ ...profileDraft, name: e.target.value })}
+                  className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-3">
                   <select
-                    value={selectedRaceIdForForm}
-                    onChange={(e) => handleFormRaceChange(e.target.value)}
-                    className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-3 text-white font-semibold focus:outline-none focus:border-[#e10600]"
+                    value={profileDraft.favoriteTeam}
+                    onChange={(e) => setProfileDraft({ ...profileDraft, favoriteTeam: e.target.value })}
+                    className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm"
                   >
-                    {races.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} — {r.status}
+                    {F1_TEAMS.map((t) => (
+                      <option key={t.id} value={t.name}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={profileDraft.favoriteDriver}
+                    onChange={(e) => setProfileDraft({ ...profileDraft, favoriteDriver: e.target.value })}
+                    className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2.5 text-sm"
+                  >
+                    {F1_DRIVERS_2026.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
                       </option>
                     ))}
                   </select>
                 </div>
-
-                {activeFormRace && (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-2 p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800">
-                      <div className="flex items-center gap-2.5">
-                        <CountryFlag code={activeFormRace.flag} className="w-6 h-4" />
-                        <div>
-                          <p className="text-sm font-bold text-white">{activeFormRace.circuit}</p>
-                          <p className="text-xs text-zinc-400">
-                            {activeFormRace.weekendLabel || activeFormRace.date}
-                          </p>
-                        </div>
-                      </div>
-                      <StatusBadge status={activeFormRace.status} />
-                    </div>
-
-                    {isRegisteredUser && currentProfile ? (
-                      <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-700/80 flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <UserAvatar
-                            name={currentProfile.name}
-                            photoURL={currentProfile.photoURL}
-                            size="md"
-                          />
-                          <div>
-                            <p className="text-sm font-black text-white flex items-center gap-2">
-                              {currentProfile.name}
-                              <TeamBadge teamName={currentProfile.favoriteTeam} compact />
-                            </p>
-                            <p className="text-xs text-zinc-400">
-                              Pronóstico vinculado a tu perfil • {currentProfile.favoriteDriver}
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('perfil')}
-                          className="text-xs font-bold text-zinc-300 hover:text-white underline"
-                        >
-                          Editar perfil
-                        </button>
-                      </div>
-                    ) : (
-                      <div>
-                        <div className="flex items-center justify-between mb-2">
-                          <label className="block text-xs font-bold uppercase tracking-wider text-zinc-300">
-                            Tu nombre
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAuthMode('register');
-                              setShowAuthModal(true);
-                            }}
-                            className="text-[11px] font-bold text-[#e10600] hover:underline"
-                          >
-                            Crear perfil con email →
-                          </button>
-                        </div>
-                        <input
-                          type="text"
-                          list="participants-list"
-                          value={participantName}
-                          onChange={(e) => setParticipantName(e.target.value)}
-                          placeholder="Tu nombre"
-                          disabled={activeFormRace.status !== 'Abierto'}
-                          className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-3 text-white placeholder-zinc-500 focus:outline-none focus:border-[#e10600] disabled:opacity-50"
-                        />
-                        <datalist id="participants-list">
-                          {knownParticipants.map((p) => (
-                            <option key={p} value={p} />
-                          ))}
-                        </datalist>
-                      </div>
-                    )}
-
-                    <div className="space-y-5 pt-2 border-t border-zinc-800">
-                      {(activeFormRace.questions || []).map((q, idx) => (
-                        <div
-                          key={q.id}
-                          className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <label className="font-bold text-white text-sm sm:text-base">
-                              <span className="text-[#e10600] mr-1.5">#{idx + 1}</span>
-                              {q.text}
-                              <span
-                                className={`ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider align-middle border ${
-                                  q.isFixed
-                                    ? 'bg-zinc-800 text-zinc-200 border-zinc-600'
-                                    : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                                }`}
-                              >
-                                {q.isFixed ? 'Fija' : 'Bonus GP'}
-                              </span>
-                            </label>
-                            <span className="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
-                              {q.points} pts
-                            </span>
-                          </div>
-
-                          {q.type === 'multiple' ? (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              {(q.options || []).map((opt) => {
-                                const selected = formAnswers[q.id] === opt;
-                                return (
-                                  <button
-                                    key={opt}
-                                    type="button"
-                                    disabled={activeFormRace.status !== 'Abierto'}
-                                    onClick={() =>
-                                      setFormAnswers((prev) => ({ ...prev, [q.id]: opt }))
-                                    }
-                                    className={`text-left px-3.5 py-2.5 rounded-lg border text-sm font-medium transition flex items-center justify-between ${
-                                      selected
-                                        ? 'bg-[#e10600]/20 border-[#e10600] text-white shadow-inner'
-                                        : 'bg-zinc-900 border-zinc-700/80 text-zinc-300 hover:border-zinc-500'
-                                    } disabled:opacity-50`}
-                                  >
-                                    <span>{opt}</span>
-                                    {selected && <Check className="w-4 h-4 text-[#e10600]" />}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <div>
-                              <div className="flex items-center gap-1.5 text-[11px] text-amber-400 font-semibold uppercase tracking-wider mb-1.5">
-                                <Sparkles className="w-3.5 h-3.5" />
-                                Pregunta de aproximación
-                              </div>
-                              <input
-                                type="text"
-                                value={formAnswers[q.id] || ''}
-                                onChange={(e) =>
-                                  setFormAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
-                                }
-                                placeholder="Escribí tu estimación..."
-                                disabled={activeFormRace.status !== 'Abierto'}
-                                className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3.5 py-2.5 text-white placeholder-zinc-500 focus:outline-none focus:border-[#e10600] disabled:opacity-50"
-                              />
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={activeFormRace.status !== 'Abierto' || isSubmitting}
-                      className="w-full py-3.5 rounded-xl bg-[#e10600] hover:bg-red-700 text-white font-black uppercase tracking-wider text-sm flex items-center justify-center gap-2 transition shadow-lg shadow-red-900/30 disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      <Send className="w-4 h-4" />
-                      {isSubmitting ? 'Guardando...' : 'Enviar mi Prode'}
-                    </button>
-                  </>
-                )}
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="w-full py-3 rounded-xl bg-[#e10600] text-white font-black uppercase text-xs"
+                >
+                  Guardar Perfil
+                </button>
               </form>
             )}
           </div>
         )}
 
-        {/* ================= VISTA 3: RESPUESTAS Y RESULTADOS ================= */}
-        {activeTab === 'resultados' && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div>
-                <h2 className="text-2xl sm:text-3xl font-black uppercase italic tracking-tight text-white">
-                  Respuestas y Resultados
-                </h2>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Mirá qué puso cada uno y cuántos puntos se llevó en la fecha.
-                </p>
-              </div>
-              <div className="w-full sm:w-72">
-                <select
-                  value={selectedRaceIdForResults}
-                  onChange={(e) => setSelectedRaceIdForResults(e.target.value)}
-                  className="w-full bg-[#15181e] border border-zinc-700 rounded-xl px-4 py-2.5 text-white text-sm font-semibold focus:outline-none focus:border-[#e10600]"
-                >
-                  {races.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} ({r.status})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {activeResultRace && (
-              <>
-                <div className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                    <div className="flex items-center gap-2.5">
-                      <CountryFlag code={activeResultRace.flag} className="w-7 h-5" />
-                      <div>
-                        <h3 className="text-lg font-black text-white">{activeResultRace.name}</h3>
-                        <p className="text-xs text-zinc-400">{activeResultRace.circuit}</p>
-                      </div>
-                    </div>
-                    <StatusBadge status={activeResultRace.status} />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                    {(activeResultRace.questions || []).map((q, idx) => (
-                      <div
-                        key={q.id}
-                        className="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800"
-                      >
-                        <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1">
-                          <span className="font-bold">Pregunta #{idx + 1}</span>
-                          <span className="text-zinc-300 font-semibold">{q.points} pts</span>
-                        </div>
-                        <p className="text-xs font-medium text-zinc-200 line-clamp-2 mb-2">
-                          {q.text}
-                        </p>
-                        <div className="text-xs">
-                          <span className="text-zinc-500">Oficial: </span>
-                          {q.correctAnswer ? (
-                            <span className="font-bold text-emerald-400">{q.correctAnswer}</span>
-                          ) : (
-                            <span className="italic text-zinc-500">Pendiente</span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="bg-[#15181e] border border-zinc-800 rounded-2xl overflow-hidden shadow-2xl">
-                  {sortedResultsForRace.length === 0 ? (
-                    <div className="p-10 text-center text-zinc-400">
-                      Nadie cargó pronósticos para este Gran Premio todavía.
-                    </div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse">
-                        <thead>
-                          <tr className="bg-zinc-900/80 text-[11px] uppercase tracking-wider text-zinc-400 border-b border-zinc-800">
-                            <th className="py-3.5 px-4 sticky left-0 bg-zinc-900/95 z-10">
-                              Participante
-                            </th>
-                            <th className="py-3.5 px-4 text-center">Pts GP</th>
-                            {(activeResultRace.questions || []).map((q, idx) => (
-                              <th
-                                key={q.id}
-                                className="py-3.5 px-4 min-w-[160px]"
-                                title={q.text}
-                              >
-                                <span className="text-[#e10600] mr-1">#{idx + 1}</span>
-                                <span className="line-clamp-1">{q.text}</span>
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-zinc-800/70 text-sm">
-                          {sortedResultsForRace.map((row, idx) => (
-                            <tr key={row.id} className="hover:bg-zinc-800/30 transition">
-                              <td className="py-3.5 px-4 font-bold text-white whitespace-nowrap sticky left-0 bg-[#15181e]">
-                                <div className="flex items-center gap-2.5">
-                                  <span className="text-zinc-500 text-xs font-semibold w-4">
-                                    {idx + 1}.
-                                  </span>
-                                  <UserAvatar
-                                    name={row.participant}
-                                    photoURL={
-                                      (row.userId && profileByUid[row.userId]?.photoURL) ||
-                                      profileByName[row.participant?.trim().toLowerCase()]
-                                        ?.photoURL ||
-                                      ''
-                                    }
-                                    size="sm"
-                                  />
-                                  <div className="flex flex-col">
-                                    <span>{row.participant}</span>
-                                    <div className="mt-0.5">
-                                      <TeamBadge
-                                        teamName={
-                                          (row.userId && profileByUid[row.userId]?.favoriteTeam) ||
-                                          profileByName[row.participant?.trim().toLowerCase()]
-                                            ?.favoriteTeam ||
-                                          row.favoriteTeam
-                                        }
-                                        compact
-                                      />
-                                    </div>
-                                  </div>
-                                </div>
-                              </td>
-                              <td className="py-3.5 px-4 text-center">
-                                <span className="inline-block px-3 py-1 rounded-lg bg-[#e10600]/15 text-[#ff4d47] border border-[#e10600]/30 font-black italic">
-                                  {row.totalRacePoints}
-                                </span>
-                              </td>
-                              {(activeResultRace.questions || []).map((q) => {
-                                const info = row.details[q.id] || {
-                                  value: '',
-                                  points: 0,
-                                  status: 'none',
-                                };
-                                return (
-                                  <td key={q.id} className="py-3.5 px-4 align-top">
-                                    <div className="text-zinc-200 font-medium text-xs sm:text-sm">
-                                      {info.value || <span className="text-zinc-500">—</span>}
-                                    </div>
-                                    <div className="mt-1">
-                                      {info.status === 'exact' && (
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 rounded">
-                                          <CheckCircle2 className="w-3 h-3" />+{info.points} pts
-                                        </span>
-                                      )}
-                                      {info.status === 'partial' && (
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-1.5 py-0.5 rounded">
-                                          <Sparkles className="w-3 h-3" />+{info.points} pts
-                                        </span>
-                                      )}
-                                      {info.status === 'wrong' && (
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-zinc-500 bg-zinc-800/70 px-1.5 py-0.5 rounded">
-                                          <XCircle className="w-3 h-3" />0 pts
-                                        </span>
-                                      )}
-                                      {info.status === 'pending' && (
-                                        <span className="text-[10px] text-zinc-500 italic">
-                                          Pendiente
-                                        </span>
-                                      )}
-                                    </div>
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* ================= VISTA 4: MI PERFIL ================= */}
-        {activeTab === 'perfil' && (
-          <div className="max-w-2xl mx-auto space-y-6">
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-black uppercase italic tracking-tight text-white">
-                Mi Perfil F1
-              </h2>
-              <p className="text-sm text-zinc-400 mt-1">
-                Personalizá tu piloto y equipo favorito y revisá tus estadísticas en el torneo.
-              </p>
-            </div>
-
-            {!isRegisteredUser ? (
-              <div className="bg-[#17171f] border border-zinc-800 rounded-2xl p-8 text-center space-y-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#e10600]/15 border border-[#e10600]/30 text-[#e10600] flex items-center justify-center mx-auto">
-                  <UserCircle className="w-8 h-8" />
-                </div>
-                <h3 className="text-xl font-black text-white">
-                  Creá tu perfil para guardar tu escudería y estadísticas
-                </h3>
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <button
-                    onClick={() => {
-                      setAuthMode('register');
-                      setShowAuthModal(true);
-                    }}
-                    className="px-6 py-2.5 rounded-xl bg-[#e10600] hover:bg-red-700 text-white font-bold text-sm transition"
-                  >
-                    Registrarme
-                  </button>
-                  <button
-                    onClick={() => {
-                      setAuthMode('login');
-                      setShowAuthModal(true);
-                    }}
-                    className="px-6 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-sm border border-zinc-700 transition"
-                  >
-                    Ya tengo cuenta
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="bg-[#17171f] border border-zinc-800 rounded-2xl p-4 text-center">
-                    <p className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold">
-                      Posición
-                    </p>
-                    <p className="text-2xl font-black italic text-amber-400 mt-1">
-                      {myStats.rank ? `P${myStats.rank}` : '—'}
-                    </p>
-                  </div>
-                  <div className="bg-[#17171f] border border-zinc-800 rounded-2xl p-4 text-center">
-                    <p className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold">
-                      Puntos Totales
-                    </p>
-                    <p className="text-2xl font-black italic text-white mt-1">
-                      {myStats.totalPoints}
-                    </p>
-                  </div>
-                  <div className="bg-[#17171f] border border-zinc-800 rounded-2xl p-4 text-center">
-                    <p className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold">
-                      Carreras Jugadas
-                    </p>
-                    <p className="text-2xl font-black italic text-white mt-1">
-                      {myStats.racesPlayed}
-                    </p>
-                  </div>
-                  <div className="bg-[#17171f] border border-zinc-800 rounded-2xl p-4 text-center">
-                    <p className="text-[11px] uppercase tracking-wider text-zinc-400 font-bold">
-                      Aciertos Exactos
-                    </p>
-                    <p className="text-2xl font-black italic text-emerald-400 mt-1">
-                      {myStats.exactHits}
-                    </p>
-                  </div>
-                </div>
-
-                <form
-                  onSubmit={handleSaveProfile}
-                  className="bg-[#17171f] border border-zinc-800 rounded-2xl p-6 space-y-5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-4">
-                    <div className="flex items-center gap-3.5">
-                      <div className="relative">
-                        <UserAvatar
-                          name={profileDraft.name || user.email}
-                          photoURL={profileDraft.photoURL}
-                          size="lg"
-                        />
-                        <label
-                          title="Cambiar foto de perfil"
-                          className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-full bg-[#e10600] hover:bg-red-700 border-2 border-[#17171f] text-white flex items-center justify-center cursor-pointer transition shadow-lg"
-                        >
-                          <Camera className="w-3.5 h-3.5" />
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handlePhotoFileChange}
-                            className="hidden"
-                          />
-                        </label>
-                      </div>
-                      <div>
-                        <p className="font-black text-white">{profileDraft.name || 'Sin nombre'}</p>
-                        <p className="text-xs text-zinc-400">{user.email}</p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleLogout}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-300 bg-red-950/40 hover:bg-red-900/40 border border-red-500/30 transition"
-                    >
-                      <LogOut className="w-3.5 h-3.5" />
-                      Cerrar sesión
-                    </button>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-zinc-300 mb-2">
-                      Nombre / Apodo visible
-                    </label>
-                    <input
-                      type="text"
-                      value={profileDraft.name}
-                      onChange={(e) => setProfileDraft({ ...profileDraft, name: e.target.value })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#e10600]"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-zinc-300 mb-2">
-                        Equipo Favorito
-                      </label>
-                      <select
-                        value={profileDraft.favoriteTeam}
-                        onChange={(e) =>
-                          setProfileDraft({ ...profileDraft, favoriteTeam: e.target.value })
-                        }
-                        className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#e10600]"
-                      >
-                        {F1_TEAMS.map((t) => (
-                          <option key={t.id} value={t.name}>
-                            {t.name}
-                          </option>
-                        ))}
-                      </select>
-                      <div className="mt-2">
-                        <TeamBadge teamName={profileDraft.favoriteTeam} />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-zinc-300 mb-2">
-                        Piloto Favorito
-                      </label>
-                      <select
-                        value={profileDraft.favoriteDriver}
-                        onChange={(e) =>
-                          setProfileDraft({ ...profileDraft, favoriteDriver: e.target.value })
-                        }
-                        className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#e10600]"
-                      >
-                        {F1_DRIVERS_2026.map((d) => (
-                          <option key={d} value={d}>
-                            {d}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={savingProfile}
-                    className="w-full py-3 rounded-xl bg-[#e10600] hover:bg-red-700 text-white font-black uppercase tracking-wider text-sm flex items-center justify-center gap-2 transition disabled:opacity-50"
-                  >
-                    <Save className="w-4 h-4" />
-                    {savingProfile ? 'Guardando...' : 'Guardar Cambios de Perfil'}
-                  </button>
-                </form>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* ================= VISTA 5: PANEL ADMIN ================= */}
         {activeTab === 'admin' && isAdminUser && (
           <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-2xl sm:text-3xl font-black uppercase italic tracking-tight text-white flex items-center gap-2">
-                  Panel Admin
-                  <Unlock className="w-5 h-5 text-emerald-400" />
-                </h2>
-                <p className="text-sm text-zinc-400 mt-1">
-                  Acceso exclusivo para <strong className="text-zinc-200">{user?.email}</strong>.
-                </p>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-2xl font-black uppercase italic text-white">Panel Admin</h2>
+              <button
+                type="button"
+                onClick={() =>
+                  setConfirmModal({
+                    title: '¿Dejar solo GP de Bahréin en Firestore?',
+                    message: 'Se borrarán las demás carreras y quedará solo el GP de Bahréin (Sprint).',
+                    confirmText: 'Dejar solo Bahréin',
+                    onConfirm: handleKeepOnlyBahrain,
+                  })
+                }
+                className="px-4 py-2 rounded-xl bg-amber-500 text-zinc-950 text-xs font-black uppercase"
+              >
+                Dejar solo Bahréin en Firestore
+              </button>
             </div>
 
-            <div className="flex items-center gap-2 border-b border-zinc-800 pb-3">
+            <div className="flex gap-2">
               <button
                 onClick={() => setAdminSubTab('puntuar')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition ${
-                  adminSubTab === 'puntuar'
-                    ? 'bg-zinc-100 text-zinc-950'
-                    : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'
+                className={`px-4 py-2 rounded-lg text-xs font-bold ${
+                  adminSubTab === 'puntuar' ? 'bg-white text-zinc-950' : 'bg-zinc-800 text-zinc-300'
                 }`}
               >
-                <Award className="w-4 h-4" />
-                Puntuar Carrera
+                Puntuar
               </button>
               <button
                 onClick={() => setAdminSubTab('carreras')}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition ${
-                  adminSubTab === 'carreras'
-                    ? 'bg-zinc-100 text-zinc-950'
-                    : 'text-zinc-400 hover:bg-zinc-800 hover:text-white'
+                className={`px-4 py-2 rounded-lg text-xs font-bold ${
+                  adminSubTab === 'carreras' ? 'bg-white text-zinc-950' : 'bg-zinc-800 text-zinc-300'
                 }`}
               >
-                <SlidersHorizontal className="w-4 h-4" />
-                Gestionar Carreras y Sesiones
+                Carreras y Sesiones
               </button>
             </div>
 
-            {adminSubTab === 'puntuar' && (
-              <div className="space-y-6">
-                <div className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex-1">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-zinc-400 mb-1.5">
-                      Seleccioná el GP a corregir
-                    </label>
-                    <select
-                      value={selectedRaceIdForAdmin}
-                      onChange={(e) => setSelectedRaceIdForAdmin(e.target.value)}
-                      className="w-full sm:w-80 bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-white font-semibold focus:outline-none focus:border-[#e10600]"
-                    >
-                      {races.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name} ({r.status})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {activeAdminRace && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-zinc-400 font-semibold mr-1">Estado:</span>
-                      {['Abierto', 'Cerrado', 'Finalizado'].map((st) => (
-                        <button
-                          key={st}
-                          onClick={() => handleUpdateRaceStatus(activeAdminRace, st)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border ${
-                            activeAdminRace.status === st
-                              ? 'bg-[#e10600] border-[#e10600] text-white'
-                              : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-white'
-                          }`}
+            {adminSubTab === 'puntuar' && activeAdminRace && (
+              <div className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 space-y-4">
+                <select
+                  value={selectedRaceIdForAdmin}
+                  onChange={(e) => setSelectedRaceIdForAdmin(e.target.value)}
+                  className="bg-zinc-900 border border-zinc-700 rounded-xl px-4 py-2.5 text-sm"
+                >
+                  {displayedRaces.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {(activeAdminRace.questions || []).map((q, idx) => (
+                    <div key={q.id} className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 space-y-2">
+                      <p className="text-xs font-bold text-white">
+                        #{idx + 1} {q.text}
+                      </p>
+                      {q.type === 'multiple' && (
+                        <select
+                          value={q.correctAnswer || ''}
+                          onChange={(e) => handleSetCorrectAnswer(activeAdminRace, q.id, e.target.value)}
+                          className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-xs"
                         >
-                          {st}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {activeAdminRace && (
-                  <div className="space-y-6">
-                    <div className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 space-y-4">
-                      <h3 className="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                        1. Respuestas Oficiales del GP
-                      </h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {(activeAdminRace.questions || []).map((q, idx) => (
-                          <div
-                            key={q.id}
-                            className="p-4 rounded-xl bg-zinc-900/70 border border-zinc-800 space-y-2.5"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="text-sm font-bold text-white">
-                                #{idx + 1} {q.text}
-                              </span>
-                              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">
-                                {q.points} pts
-                              </span>
-                            </div>
-
-                            {q.type === 'multiple' ? (
-                              <select
-                                value={q.correctAnswer || ''}
-                                onChange={(e) =>
-                                  handleSetCorrectAnswer(activeAdminRace, q.id, e.target.value)
-                                }
-                                className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500"
-                              >
-                                <option value="">-- Sin definir --</option>
-                                {(q.options || []).map((opt) => (
-                                  <option key={opt} value={opt}>
-                                    {opt}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <input
-                                type="text"
-                                defaultValue={q.correctAnswer || ''}
-                                onBlur={(e) =>
-                                  handleSetCorrectAnswer(activeAdminRace, q.id, e.target.value)
-                                }
-                                placeholder="Valor real (solo referencia)"
-                                className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500"
-                              />
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="bg-[#15181e] border border-zinc-800 rounded-2xl overflow-hidden">
-                      <div className="p-5 border-b border-zinc-800">
-                        <h3 className="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
-                          <Sparkles className="w-4 h-4 text-amber-400" />
-                          2. Puntuar Aproximaciones o Ajustes Manuales
-                        </h3>
-                      </div>
-
-                      {adminRacePreds.length === 0 ? (
-                        <div className="p-8 text-center text-zinc-500 text-sm">
-                          Aún no hay respuestas enviadas para este GP.
-                        </div>
-                      ) : (
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-left border-collapse">
-                            <thead>
-                              <tr className="bg-zinc-900/80 text-[11px] uppercase tracking-wider text-zinc-400 border-b border-zinc-800">
-                                <th className="py-3 px-4">Participante</th>
-                                {(activeAdminRace.questions || []).map((q, idx) => (
-                                  <th key={q.id} className="py-3 px-4 min-w-[170px]">
-                                    <span className="text-[#e10600] mr-1">#{idx + 1}</span>
-                                    {q.type === 'aproximacion' ? '⭐ Aprox' : 'Exacta'} ({q.points}p)
-                                  </th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-zinc-800/70 text-sm">
-                              {adminRacePreds.map((pred) => (
-                                <tr key={pred.id} className="hover:bg-zinc-800/30">
-                                  <td className="py-3 px-4 font-bold text-white whitespace-nowrap">
-                                    {pred.participant}
-                                  </td>
-                                  {(activeAdminRace.questions || []).map((q) => {
-                                    const ans = pred.answers ? pred.answers[q.id] : '';
-                                    const manualVal =
-                                      pred.manualPoints && pred.manualPoints[q.id] !== undefined
-                                        ? pred.manualPoints[q.id]
-                                        : '';
-                                    return (
-                                      <td key={q.id} className="py-3 px-4">
-                                        <div className="text-xs text-zinc-300 font-medium mb-1.5">
-                                          {ans || '—'}
-                                        </div>
-                                        <div className="flex items-center gap-1.5">
-                                          <input
-                                            type="number"
-                                            min="0"
-                                            step="0.5"
-                                            value={manualVal}
-                                            onChange={(e) =>
-                                              handleSetManualPoints(pred, q.id, e.target.value)
-                                            }
-                                            placeholder={q.type === 'aproximacion' ? 'Pts' : 'Auto'}
-                                            className="w-16 bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-amber-400"
-                                          />
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              handleSetManualPoints(pred, q.id, q.points)
-                                            }
-                                            className="px-2 py-1 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold"
-                                          >
-                                            +{q.points}
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => handleSetManualPoints(pred, q.id, 0)}
-                                            className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-400 text-[10px] font-bold"
-                                          >
-                                            0
-                                          </button>
-                                        </div>
-                                      </td>
-                                    );
-                                  })}
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                          <option value="">-- Sin definir --</option>
+                          {(q.options || []).map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
                       )}
                     </div>
-                  </div>
-                )}
+                  ))}
+                </div>
               </div>
             )}
 
             {adminSubTab === 'carreras' && (
               <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-2 bg-[#15181e] border border-zinc-800 rounded-2xl p-4">
-                  <div className="text-xs text-zinc-400">
-                    Podés vaciar todas las carreras de Firestore para empezar desde cero.
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setConfirmModal({
-                        title: '¿Borrar todas las carreras?',
-                        message:
-                          'Se eliminarán todos los Grandes Premios cargados en Firestore. Esta acción no se puede deshacer.',
-                        confirmText: 'Borrar todas',
-                        onConfirm: handleClearAllRaces,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold text-red-200 bg-red-950 hover:bg-red-900 border border-red-700 transition"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Borrar todas las carreras
-                  </button>
-                </div>
-
-                {/* CREAR NUEVA CARRERA CON PRESETS DE 24 GP */}
                 <form
                   onSubmit={handleCreateRace}
-                  className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 space-y-4"
+                  className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 grid grid-cols-1 sm:grid-cols-5 gap-3"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
-                      <Plus className="w-4 h-4 text-[#e10600]" />
-                      Crear Nuevo Gran Premio
-                    </h3>
-                    <select
-                      value={newRace.presetKey}
-                      onChange={(e) => {
-                        const found = GP_PRESETS_2027.find((p) => p.name === e.target.value);
-                        if (found) {
-                          setNewRace({
-                            ...newRace,
-                            presetKey: found.name,
-                            name: found.name,
-                            circuit: found.circuit,
-                            flag: found.flag,
-                          });
-                        }
-                      }}
-                      className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white"
-                    >
-                      <option value="">Elegir de los 24 GP...</option>
-                      {GP_PRESETS_2027.map((p) => (
-                        <option key={p.name} value={p.name}>
-                          {p.name} ({p.circuit})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                  <input
+                    type="text"
+                    value={newRace.name}
+                    onChange={(e) => setNewRace({ ...newRace, name: e.target.value })}
+                    placeholder="Nombre GP"
+                    className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={newRace.circuit}
+                    onChange={(e) => setNewRace({ ...newRace, circuit: e.target.value })}
+                    placeholder="Circuito"
+                    className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={newRace.weekendLabel}
+                    onChange={(e) => setNewRace({ ...newRace, weekendLabel: e.target.value })}
+                    placeholder="12 al 14 de marzo"
+                    className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm"
+                  />
+                  <label className="flex items-center gap-2 text-xs font-bold text-amber-300 px-2">
                     <input
-                      type="text"
-                      value={newRace.name}
-                      onChange={(e) => setNewRace({ ...newRace, name: e.target.value })}
-                      placeholder="Ej: GP de Baréin"
-                      className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#e10600]"
+                      type="checkbox"
+                      checked={newRace.hasSprint}
+                      onChange={(e) => setNewRace({ ...newRace, hasSprint: e.target.checked })}
                     />
-                    <input
-                      type="text"
-                      value={newRace.circuit}
-                      onChange={(e) => setNewRace({ ...newRace, circuit: e.target.value })}
-                      placeholder="Circuito (ej: Sakhir)"
-                      className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                    />
-                    <input
-                      type="date"
-                      value={newRace.date}
-                      onChange={(e) => setNewRace({ ...newRace, date: e.target.value })}
-                      className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                    />
-                    <label className="flex items-center gap-2 text-xs font-bold text-amber-300 px-2">
-                      <input
-                        type="checkbox"
-                        checked={newRace.hasSprint}
-                        onChange={(e) => setNewRace({ ...newRace, hasSprint: e.target.checked })}
-                      />
-                      Sprint
-                    </label>
-                    <button
-                      type="submit"
-                      className="bg-[#e10600] hover:bg-red-700 text-white font-bold text-sm rounded-xl px-4 py-2.5 transition flex items-center justify-center gap-2"
-                    >
-                      <Plus className="w-4 h-4" />
-                      Agregar GP
-                    </button>
-                  </div>
+                    Sprint
+                  </label>
+                  <button
+                    type="submit"
+                    className="bg-[#e10600] text-white font-bold text-sm rounded-xl px-4 py-2"
+                  >
+                    Crear GP
+                  </button>
                 </form>
 
-                {/* EDITOR DE FECHA, BANDERA, SPRINT Y SESIONES */}
                 {races.length > 0 && (
                   <div className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <h3 className="text-sm font-black uppercase text-white flex items-center gap-2">
-                        <Clock className="w-4 h-4 text-amber-400" />
-                        Fechas, Bandera, Sprint y Sesiones
+                      <h3 className="text-sm font-black uppercase text-white">
+                        Editar Fecha, Bandera, Sprint y Sesiones
                       </h3>
                       <select
                         value={scheduleRaceId}
                         onChange={(e) => setScheduleRaceId(e.target.value)}
-                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2 text-xs text-white font-semibold"
+                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs"
                       >
                         {races.map((r) => (
                           <option key={r.id} value={r.id}>
@@ -2984,12 +1669,12 @@ export default function App() {
                       </select>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                       <input
                         type="date"
                         value={scheduleDraft.date}
                         onChange={(e) => setScheduleDraft({ ...scheduleDraft, date: e.target.value })}
-                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white"
+                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm"
                       />
                       <input
                         type="text"
@@ -2997,8 +1682,8 @@ export default function App() {
                         onChange={(e) =>
                           setScheduleDraft({ ...scheduleDraft, weekendLabel: e.target.value })
                         }
-                        placeholder="Ej: 12 al 14 de marzo"
-                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white"
+                        placeholder="12 al 14 de marzo"
+                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm"
                       />
                       <div className="flex items-center gap-2">
                         <CountryFlag code={scheduleDraft.flag} className="w-7 h-5" />
@@ -3007,7 +1692,7 @@ export default function App() {
                           onChange={(e) =>
                             setScheduleDraft({ ...scheduleDraft, flag: e.target.value })
                           }
-                          className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white"
+                          className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm"
                         >
                           {COUNTRY_FLAG_OPTIONS.map((opt) => (
                             <option key={opt.code} value={opt.code}>
@@ -3024,7 +1709,7 @@ export default function App() {
                             setScheduleDraft({ ...scheduleDraft, hasSprint: e.target.checked })
                           }
                         />
-                        Fin de semana Sprint
+                        Formato Sprint
                       </label>
                     </div>
 
@@ -3032,14 +1717,19 @@ export default function App() {
                       {scheduleDraft.sessions.map((s) => (
                         <div
                           key={s.id}
-                          className="flex items-center justify-between bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs"
+                          className="flex justify-between bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs"
                         >
-                          <span className="font-bold text-white">
-                            {s.day} • {s.name} — <span className="text-amber-300">{s.time}</span>
+                          <span>
+                            {s.day} • {s.name} — <strong className="text-amber-300">{s.time}</strong>
                           </span>
                           <button
                             type="button"
-                            onClick={() => handleRemoveSessionFromDraft(s.id)}
+                            onClick={() =>
+                              setScheduleDraft((prev) => ({
+                                ...prev,
+                                sessions: prev.sessions.filter((x) => x.id !== s.id),
+                              }))
+                            }
                             className="text-zinc-500 hover:text-red-400"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -3048,13 +1738,11 @@ export default function App() {
                       ))}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                       <select
                         value={newSessionDraft.day}
-                        onChange={(e) =>
-                          setNewSessionDraft({ ...newSessionDraft, day: e.target.value })
-                        }
-                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white"
+                        onChange={(e) => setNewSessionDraft({ ...newSessionDraft, day: e.target.value })}
+                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs"
                       >
                         {['Jueves', 'Viernes', 'Sábado', 'Domingo'].map((d) => (
                           <option key={d} value={d}>
@@ -3065,25 +1753,21 @@ export default function App() {
                       <input
                         type="text"
                         value={newSessionDraft.name}
-                        onChange={(e) =>
-                          setNewSessionDraft({ ...newSessionDraft, name: e.target.value })
-                        }
-                        placeholder="Ej: Clasificación / Sprint / Carrera"
-                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white"
+                        onChange={(e) => setNewSessionDraft({ ...newSessionDraft, name: e.target.value })}
+                        placeholder="Sesión (ej: Sprint / Qualy)"
+                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs"
                       />
                       <input
                         type="text"
                         value={newSessionDraft.time}
-                        onChange={(e) =>
-                          setNewSessionDraft({ ...newSessionDraft, time: e.target.value })
-                        }
-                        placeholder="Ej: 12:00 ARG"
-                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white"
+                        onChange={(e) => setNewSessionDraft({ ...newSessionDraft, time: e.target.value })}
+                        placeholder="14:00 ARG"
+                        className="bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs"
                       />
                       <button
                         type="button"
                         onClick={handleAddSessionToDraft}
-                        className="bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs rounded-xl px-3 py-2"
+                        className="bg-zinc-800 hover:bg-zinc-700 text-xs font-bold rounded-xl px-3 py-2"
                       >
                         + Agregar sesión
                       </button>
@@ -3092,338 +1776,12 @@ export default function App() {
                     <button
                       type="button"
                       onClick={handleSaveRaceSchedule}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs uppercase"
+                      className="px-5 py-2.5 rounded-xl bg-amber-500 text-zinc-950 font-black text-xs uppercase"
                     >
-                      <Save className="w-4 h-4" />
-                      Guardar Fecha, Sprint y Sesiones
+                      Guardar cambios del GP
                     </button>
                   </div>
                 )}
-
-                {/* PLANTILLA DE PREGUNTAS FIJAS */}
-                <div className="bg-[#15181e] border border-zinc-800 rounded-2xl p-5 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-black uppercase tracking-wider text-white flex items-center gap-2">
-                        <Flag className="w-4 h-4 text-[#e10600]" />
-                        Preguntas Fijas de Temporada
-                      </h3>
-                      <p className="text-xs text-zinc-400 mt-0.5">
-                        Cada Gran Premio nuevo hereda estas preguntas automáticamente.
-                      </p>
-                    </div>
-                    <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-300 border border-zinc-700">
-                      {fixedTemplate.length} fijas
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    {fixedTemplate.map((fq, idx) => (
-                      <div
-                        key={fq.id}
-                        className="flex items-start justify-between gap-3 p-3 rounded-xl bg-zinc-900/80 border border-zinc-800"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-bold text-white truncate">
-                            <span className="text-[#e10600] mr-1.5">F{idx + 1}</span>
-                            {fq.text}
-                          </p>
-                          <p className="text-[11px] text-zinc-400 mt-0.5">
-                            {fq.type === 'multiple' ? 'Opción exacta' : 'Aproximación'} •{' '}
-                            <strong className="text-zinc-200">{fq.points} pts</strong>
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          disabled={savingTemplate}
-                          onClick={() => handleDeleteFixedQuestion(fq.id)}
-                          className="p-1.5 text-zinc-500 hover:text-red-400 transition shrink-0"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-zinc-950/60 border border-dashed border-zinc-700 space-y-2.5">
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                      <input
-                        type="text"
-                        value={newFixedDraft.text}
-                        onChange={(e) => setNewFixedDraft({ ...newFixedDraft, text: e.target.value })}
-                        placeholder="Nueva pregunta fija"
-                        className="sm:col-span-6 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                      />
-                      <select
-                        value={newFixedDraft.type}
-                        onChange={(e) => setNewFixedDraft({ ...newFixedDraft, type: e.target.value })}
-                        className="sm:col-span-4 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                      >
-                        <option value="multiple">Opción exacta</option>
-                        <option value="aproximacion">Aproximación</option>
-                      </select>
-                      <input
-                        type="number"
-                        min="1"
-                        value={newFixedDraft.points}
-                        onChange={(e) =>
-                          setNewFixedDraft({ ...newFixedDraft, points: e.target.value })
-                        }
-                        placeholder="Pts"
-                        className="sm:col-span-2 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                      />
-                    </div>
-                    {newFixedDraft.type === 'multiple' && (
-                      <input
-                        type="text"
-                        value={newFixedDraft.optionsText}
-                        onChange={(e) =>
-                          setNewFixedDraft({ ...newFixedDraft, optionsText: e.target.value })
-                        }
-                        placeholder="Opciones separadas por coma"
-                        className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                      />
-                    )}
-                    <button
-                      type="button"
-                      disabled={savingTemplate}
-                      onClick={handleAddFixedQuestion}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-xs transition disabled:opacity-50"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Agregar a plantilla fija
-                    </button>
-                  </div>
-
-                  <div className="pt-4 border-t border-zinc-800 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h4 className="text-xs font-black uppercase tracking-wider text-white">
-                          Grilla de Pilotos por Equipo
-                        </h4>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={savingTemplate}
-                        onClick={handleSaveLineupsToTemplate}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#e10600] hover:bg-red-700 text-white font-bold text-xs transition disabled:opacity-50"
-                      >
-                        <Save className="w-3.5 h-3.5" />
-                        Guardar grilla y actualizar fijas
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                      {teamLineups.map((l) => (
-                        <div
-                          key={l.team}
-                          className="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800 space-y-2"
-                        >
-                          <div className="text-[11px] font-black uppercase tracking-wider text-zinc-300">
-                            {l.team}
-                          </div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <input
-                              type="text"
-                              value={l.drivers[0]}
-                              onChange={(e) => handleUpdateLineupDriver(l.team, 0, e.target.value)}
-                              className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#e10600]"
-                            />
-                            <input
-                              type="text"
-                              value={l.drivers[1]}
-                              onChange={(e) => handleUpdateLineupDriver(l.team, 1, e.target.value)}
-                              className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#e10600]"
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* LISTA DE CARRERAS */}
-                <div className="space-y-4">
-                  {races.map((race) => {
-                    const isExpanded = expandedRaceId === race.id;
-                    return (
-                      <div
-                        key={race.id}
-                        className="bg-[#15181e] border border-zinc-800 rounded-2xl overflow-hidden"
-                      >
-                        <div
-                          onClick={() => setExpandedRaceId(isExpanded ? '' : race.id)}
-                          className="p-4 sm:p-5 flex items-center justify-between gap-4 cursor-pointer hover:bg-zinc-800/30 transition"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <CountryFlag code={race.flag} className="w-6 h-4" />
-                            <StatusBadge status={race.status} />
-                            <div className="truncate">
-                              <h4 className="font-black text-white truncate">{race.name}</h4>
-                              <p className="text-xs text-zinc-400">
-                                {race.circuit} • {race.weekendLabel || race.date} •{' '}
-                                {(race.questions || []).length} preguntas
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setConfirmModal({
-                                  title: `¿Eliminar ${race.name}?`,
-                                  message:
-                                    'Se borrará el Gran Premio junto con todos los prodes enviados para esa fecha.',
-                                  confirmText: 'Eliminar GP',
-                                  onConfirm: () => handleDeleteRace(race),
-                                });
-                              }}
-                              className="p-2 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-red-950/40 transition"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                            {isExpanded ? (
-                              <ChevronUp className="w-5 h-5 text-zinc-400" />
-                            ) : (
-                              <ChevronDown className="w-5 h-5 text-zinc-400" />
-                            )}
-                          </div>
-                        </div>
-
-                        {isExpanded && (
-                          <div className="p-5 pt-0 border-t border-zinc-800 space-y-5 mt-2">
-                            <div className="pt-4 flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                                Preguntas de este GP
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleSyncFixedToRace(race)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                Sincronizar fijas de temporada
-                              </button>
-                            </div>
-                            <div className="space-y-2.5">
-                              {(race.questions || []).map((q, idx) => (
-                                <div
-                                  key={q.id}
-                                  className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800"
-                                >
-                                  <div>
-                                    <p className="text-sm font-bold text-white flex flex-wrap items-center gap-2">
-                                      <span>
-                                        #{idx + 1} {q.text}
-                                      </span>
-                                      <span
-                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                                          q.isFixed
-                                            ? 'bg-zinc-800 text-zinc-300 border-zinc-600'
-                                            : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                                        }`}
-                                      >
-                                        {q.isFixed ? 'Fija' : 'Bonus GP'}
-                                      </span>
-                                    </p>
-                                  </div>
-                                  <button
-                                    onClick={() => handleDeleteQuestion(race, q.id)}
-                                    className="p-1.5 text-zinc-500 hover:text-red-400 transition"
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-
-                            <div className="p-4 rounded-xl bg-zinc-950/60 border border-dashed border-zinc-700 space-y-3">
-                              <h5 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
-                                Agregar pregunta bonus (o fija) a {race.name}
-                              </h5>
-                              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                                <input
-                                  type="text"
-                                  value={newQuestionDraft.text}
-                                  onChange={(e) =>
-                                    setNewQuestionDraft({
-                                      ...newQuestionDraft,
-                                      text: e.target.value,
-                                    })
-                                  }
-                                  placeholder="Ej: ¿Habrá lluvia?"
-                                  className="sm:col-span-5 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                                />
-                                <select
-                                  value={newQuestionDraft.category}
-                                  onChange={(e) =>
-                                    setNewQuestionDraft({
-                                      ...newQuestionDraft,
-                                      category: e.target.value,
-                                    })
-                                  }
-                                  className="sm:col-span-2 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                                >
-                                  <option value="bonus">Bonus GP</option>
-                                  <option value="fixed">Fija</option>
-                                </select>
-                                <select
-                                  value={newQuestionDraft.type}
-                                  onChange={(e) =>
-                                    setNewQuestionDraft({
-                                      ...newQuestionDraft,
-                                      type: e.target.value,
-                                    })
-                                  }
-                                  className="sm:col-span-3 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                                >
-                                  <option value="multiple">Opción exacta</option>
-                                  <option value="aproximacion">Aproximación</option>
-                                </select>
-                                <input
-                                  type="number"
-                                  min="1"
-                                  value={newQuestionDraft.points}
-                                  onChange={(e) =>
-                                    setNewQuestionDraft({
-                                      ...newQuestionDraft,
-                                      points: e.target.value,
-                                    })
-                                  }
-                                  placeholder="Pts"
-                                  className="sm:col-span-2 bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                                />
-                              </div>
-
-                              {newQuestionDraft.type === 'multiple' && (
-                                <input
-                                  type="text"
-                                  value={newQuestionDraft.optionsText}
-                                  onChange={(e) =>
-                                    setNewQuestionDraft({
-                                      ...newQuestionDraft,
-                                      optionsText: e.target.value,
-                                    })
-                                  }
-                                  placeholder="Opciones separadas por coma"
-                                  className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#e10600]"
-                                />
-                              )}
-
-                              <button
-                                onClick={() => handleAddQuestion(race)}
-                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 font-bold text-xs transition"
-                              >
-                                <Save className="w-3.5 h-3.5" />
-                                Guardar pregunta
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
               </div>
             )}
           </div>
