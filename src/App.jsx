@@ -421,6 +421,7 @@ export default function App() {
   const [usersMeta, setUsersMeta] = useState([]);
   const [preseasonPicks, setPreseasonPicks] = useState([]);
   const [preseasonTemplate, setPreseasonTemplate] = useState(DEFAULT_PRESEASON_TEMPLATE);
+  const [preseasonConfig, setPreseasonConfig] = useState({ locked: false, finished: false });
   const [newPreseasonQuestion, setNewPreseasonQuestion] = useState({
     label: '',
     type: 'text',
@@ -575,8 +576,15 @@ export default function App() {
     const unsubPreseasonConfig = onSnapshot(
       preseasonConfigRef,
       (snap) => {
-        if (snap.exists() && Array.isArray(snap.data().questions) && snap.data().questions.length) {
-          setPreseasonTemplate(snap.data().questions);
+        if (snap.exists()) {
+          const data = snap.data();
+          if (Array.isArray(data.questions) && data.questions.length) {
+            setPreseasonTemplate(data.questions);
+          }
+          setPreseasonConfig({
+            locked: Boolean(data.locked),
+            finished: Boolean(data.finished),
+          });
         }
       },
       (err) => console.error('Error leyendo preseason config:', err)
@@ -852,6 +860,10 @@ export default function App() {
   const handleSavePreseason = async (e) => {
     e.preventDefault();
     if (!user || user.isAnonymous) return;
+    if (preseasonConfig.locked || preseasonConfig.finished) {
+      setPreseasonSavedMsg('La pretemporada está bloqueada o terminada.');
+      return;
+    }
     try {
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'preseason', user.uid),
@@ -900,13 +912,68 @@ export default function App() {
     try {
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'config', 'preseason'),
-        { questions: preseasonTemplate, updatedAt: Date.now() },
+        {
+          questions: preseasonTemplate,
+          locked: Boolean(preseasonConfig.locked),
+          finished: Boolean(preseasonConfig.finished),
+          updatedAt: Date.now(),
+        },
         { merge: true }
       );
       notifyAdmin('Plantilla de Pretemporada guardada.');
     } catch (err) {
       console.error(err);
       notifyAdmin('Error guardando Plantilla de Pretemporada.');
+    }
+  };
+
+  const handleTogglePreseasonLock = async () => {
+    if (!isAdmin) return;
+    const nextLocked = !preseasonConfig.locked;
+    const nextConfig = {
+      locked: nextLocked,
+      finished: false,
+    };
+    setPreseasonConfig(nextConfig);
+    try {
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'config', 'preseason'),
+        { ...nextConfig, updatedAt: Date.now() },
+        { merge: true }
+      );
+      notifyAdmin(
+        nextLocked
+          ? 'Pretemporada bloqueada (oculta en Mis Prodes).'
+          : 'Pretemporada desbloqueada.'
+      );
+    } catch (err) {
+      console.error(err);
+      notifyAdmin('Error actualizando bloqueo de pretemporada.');
+    }
+  };
+
+  const handleTogglePreseasonFinished = async () => {
+    if (!isAdmin) return;
+    const nextFinished = !preseasonConfig.finished;
+    const nextConfig = {
+      finished: nextFinished,
+      locked: nextFinished ? false : preseasonConfig.locked,
+    };
+    setPreseasonConfig(nextConfig);
+    try {
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'config', 'preseason'),
+        { ...nextConfig, updatedAt: Date.now() },
+        { merge: true }
+      );
+      notifyAdmin(
+        nextFinished
+          ? 'Pretemporada marcada como Terminada.'
+          : 'Pretemporada reabierta.'
+      );
+    } catch (err) {
+      console.error(err);
+      notifyAdmin('Error actualizando estado de pretemporada.');
     }
   };
 
@@ -1821,114 +1888,114 @@ export default function App() {
                         <td className="py-2.5 pr-3 font-black text-[#E10600]">{idx + 1}</td>
                         <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
                         <td className="py-2.5 px-3 text-zinc-300">{row.favoriteDriver}</td>
-                        <td className="py-2.5 pl-3 text-right font-black text-white">{row.points}</td>
-                      </tr>
-                    ))}
-                    {raceStandings.length === 0 && (
-                      <tr>
-                        <td colSpan={4} className="py-6 text-center text-zinc-500">
-                          Todavía no hay prodes cargados para esta carrera.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </div>
-        )}
-
-        {activeTab === 'calendar' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {races.map((r) => {
-              const isExpanded = expandedCalendarRaceId === r.id;
-              const flagValue = r.flag || '🏁';
-              const weekendLabel = r.weekendLabel || r.date;
-              const hasSprint = Boolean(r.hasSprint);
-              const sessions = Array.isArray(r.sessions) ? r.sessions : [];
-
-              return (
-                <div
-                  key={r.id}
-                  className="bg-[#141418] border border-zinc-800 hover:border-[#E10600]/70 rounded-xl p-4 flex flex-col justify-between gap-3 transition"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <CountryFlag codeOrEmoji={flagValue} className="w-8 h-5" />
-                        <div className="min-w-0">
-                          <span className="block font-black text-[10px] text-[#E10600] uppercase">
-                            Ronda {Number(r.round) || 1}
-                          </span>
-                          <h3 className="text-base font-black text-white truncate">{r.name}</h3>
-                        </div>
-                      </div>
-                      <span className="text-xs font-semibold text-zinc-300 bg-[#0b0b0d] border border-zinc-800 px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0">
-                        {weekendLabel}
-                      </span>
+            {!preseasonConfig.locked && (
+              <section className="bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-[#E10600]" />
+                    <div>
+                      <h3 className="text-base font-black uppercase text-white">
+                        Prodes de Pretemporada 2027
+                      </h3>
+                      <p className="text-xs text-zinc-400">
+                        Plantilla exclusiva de pretemporada, separada de la tabla de carreras.
+                      </p>
                     </div>
-
-                    <p className="text-xs text-zinc-400">{r.circuit}</p>
-
-                    <button
-                      type="button"
-                      onClick={() => setExpandedCalendarRaceId(isExpanded ? '' : r.id)}
-                      className="w-full text-left text-xs font-bold text-zinc-200 bg-[#0b0b0d] hover:bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 flex items-center justify-between transition"
-                    >
-                      <span>{isExpanded ? 'Ocultar sesiones' : 'Ver sesiones y horarios'}</span>
-                      <span>{isExpanded ? '−' : '+'}</span>
-                    </button>
-
-                    {isExpanded && (
-                      <div className="bg-[#0b0b0d] border border-zinc-800 rounded-lg p-3 space-y-1.5 text-xs">
-                        {sessions.length > 0 ? (
-                          sessions.map((s, idx) => (
-                            <div
-                              key={`${r.id}-s-${idx}`}
-                              className="flex items-center justify-between gap-2 border-b border-zinc-800/70 last:border-b-0 pb-1.5 last:pb-0"
-                            >
-                              <span className="font-semibold text-white">{s.name}</span>
-                              <span className="text-zinc-400 whitespace-nowrap">
-                                {s.day} • {s.time}
-                              </span>
-                            </div>
-                          ))
-                        ) : (
-                          <p className="text-zinc-500">Horarios por confirmar.</p>
-                        )}
-                      </div>
-                    )}
                   </div>
+                  {preseasonConfig.finished && (
+                    <span className="text-xs font-black px-3 py-1 rounded bg-white text-zinc-950 border border-zinc-200 uppercase tracking-wide">
+                      Terminado
+                    </span>
+                  )}
+                </div>
 
-                  <div className="flex items-center justify-between pt-2 border-t border-zinc-800 gap-2">
-                    <div className="flex items-center gap-2">
-                      {hasSprint ? (
-                        <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-400 text-zinc-950 uppercase tracking-wide">
-                          Sprint
-                        </span>
+                <form onSubmit={handleSavePreseason} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {preseasonTemplate.map((q) => (
+                    <div key={q.id}>
+                      <label className="block text-xs text-zinc-400 mb-1">{q.label}</label>
+                      {q.options && q.options.length > 0 ? (
+                        <select
+                          disabled={preseasonConfig.finished}
+                          value={preseasonDraft[q.id] ?? ''}
+                          onChange={(e) =>
+                            setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value })
+                          }
+                          className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
+                        >
+                          {q.options.map((opt) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                        </select>
                       ) : (
-                        <span className="text-[11px] font-semibold text-zinc-400">
-                          Formato Clásico
-                        </span>
+                        <input
+                          type="text"
+                          disabled={preseasonConfig.finished}
+                          value={preseasonDraft[q.id] ?? ''}
+                          onChange={(e) =>
+                            setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value })
+                          }
+                          placeholder="Escribí tu respuesta..."
+                          className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
+                        />
                       )}
                     </div>
-                    <button
-                      onClick={() => {
-                        setSelectedRaceId(r.id);
-                        setActiveTab('prode');
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold"
-                    >
-                      Cargar Prode
-                    </button>
+                  ))}
+                  <div className="md:col-span-3 flex items-center gap-3">
+                    {preseasonConfig.finished ? (
+                      <div className="px-4 py-2 rounded-lg bg-white text-zinc-950 text-xs font-black uppercase tracking-wide">
+                        Terminado • Solo lectura
+                      </div>
+                    ) : (
+                      <button
+                        type="submit"
+                        className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold"
+                      >
+                        Guardar Pretemporada
+                      </button>
+                    )}
+                    {preseasonSavedMsg && (
+                      <span className="text-xs text-emerald-400">{preseasonSavedMsg}</span>
+                    )}
                   </div>
+                </form>
+
+                <div className="overflow-x-auto pt-2">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-zinc-800 text-zinc-400 uppercase">
+                        <th className="py-2 pr-3">Jugador</th>
+                        {preseasonTemplate.map((q) => (
+                          <th key={q.id} className="py-2 px-3">{q.label}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {preseasonPicks.map((row) => {
+                        const meta = usersMeta.find((u) => u.id === row.userId);
+                        return (
+                          <tr key={row.id} className="border-b border-zinc-800/60">
+                            <td className="py-2 pr-3 font-semibold text-white">
+                              {meta?.nickname || row.email?.split('@')[0] || row.userId.slice(0, 6)}
+                            </td>
+                            {preseasonTemplate.map((q) => (
+                              <td key={q.id} className="py-2 px-3">
+                                {row.answers?.[q.id] ?? row[q.id] ?? '—'}
+                              </td>
+                            ))}
+                          </tr>
+                        );
+                      })}
+                      {preseasonPicks.length === 0 && (
+                        <tr>
+                          <td colSpan={1 + preseasonTemplate.length} className="py-4 text-center text-zinc-500">
+                            Todavía no hay pronósticos de pretemporada cargados.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
-              );
-            })}
-            {races.length === 0 && (
-              <div className="col-span-full bg-[#141418] border border-zinc-800 rounded-xl p-8 text-center text-sm text-zinc-400">
-                No hay carreras cargadas en Firestore. Creá un Gran Premio desde el panel Admin.
-              </div>
+              </section>
             )}
           </div>
         )}
@@ -2664,13 +2731,39 @@ export default function App() {
 
             {adminSubTab === 'preseason' && (
               <div className="space-y-4">
-                <div>
-                  <h3 className="text-sm font-black uppercase text-amber-400">
-                    Plantilla Exclusiva de Pretemporada
-                  </h3>
-                  <p className="text-xs text-zinc-400">
-                    Estas preguntas aplican solo al prode de pretemporada y no suman a la tabla de carreras.
-                  </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-black uppercase text-amber-400">
+                      Plantilla Exclusiva de Pretemporada
+                    </h3>
+                    <p className="text-xs text-zinc-400">
+                      Estas preguntas aplican solo al prode de pretemporada y no suman a la tabla de carreras.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleTogglePreseasonLock}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                        preseasonConfig.locked
+                          ? 'bg-red-900 text-red-200'
+                          : 'bg-emerald-900 text-emerald-200'
+                      }`}
+                    >
+                      {preseasonConfig.locked ? 'Bloqueada (oculta)' : 'Abierta'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleTogglePreseasonFinished}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-black border transition ${
+                        preseasonConfig.finished
+                          ? 'bg-white text-zinc-950 border-white'
+                          : 'bg-zinc-900 text-white border-zinc-600 hover:bg-white hover:text-zinc-950'
+                      }`}
+                    >
+                      Terminado
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-2.5">
