@@ -189,8 +189,84 @@ const DRIVERS_2027 = [
   'Sergio Pérez',
 ];
 
+const TEAM_LINEUPS_2027 = [
+  { team: 'Mercedes', drivers: ['Kimi Antonelli', 'George Russell'] },
+  { team: 'Ferrari', drivers: ['Lewis Hamilton', 'Charles Leclerc'] },
+  { team: 'Red Bull', drivers: ['Max Verstappen', 'Isack Hadjar'] },
+  { team: 'McLaren', drivers: ['Lando Norris', 'Oscar Piastri'] },
+  { team: 'Racing Bulls', drivers: ['Liam Lawson', 'Arvid Lindblad'] },
+  { team: 'Alpine', drivers: ['Pierre Gasly', 'Franco Colapinto'] },
+  { team: 'Haas', drivers: ['Oliver Bearman', 'Rafael Camara'] },
+  { team: 'Audi', drivers: ['Gabriel Bortoleto', 'Nico Hülkenberg'] },
+  { team: 'Williams', drivers: ['Carlos Sainz', 'Alexander Albon'] },
+  { team: 'Aston Martin', drivers: ['Fernando Alonso', 'Lance Stroll'] },
+  { team: 'Cadillac', drivers: ['Valtteri Bottas', 'Sergio Pérez'] },
+];
+
+const CARRERA_TEMPLATE_GPS = [
+  'GP de Arabia Saudita (Yeda)',
+  'GP de China (Shanghái)',
+  'GP de Miami (Miami)',
+  'GP de Portugal (Portimão)',
+  'GP de Austria (Spielberg)',
+  'GP de Bélgica (Spa-Francorchamps)',
+  'GP de Hungría (Budapest)',
+  'GP de España (Madrid)',
+  'GP de Azerbaiyán (Bakú)',
+  'GP de Turquía (Estambul)',
+  'GP de Singapur (Singapur)',
+  'GP de Estados Unidos (Austin)',
+  'GP de México (Ciudad de México)',
+  'GP de Las Vegas (Las Vegas)',
+];
+
+const SPRINT_TEMPLATE_GPS = [
+  'Baréin',
+  'Australia',
+  'Japón',
+  'Canadá',
+  'Mónaco',
+  'Gran Bretaña',
+  'Italia',
+  'Brasil',
+  'Catar',
+  'Abu Dabi',
+];
+
+const NUMBERS_1_TO_22 = Array.from({ length: 22 }, (_, i) => String(i + 1));
+
 // Sin carrera precargada de Bahréin (las carreras se cargan y gestionan desde Firestore/Admin)
 const CALENDAR_2027 = [];
+
+const DEFAULT_QUESTIONS = [
+  { id: 'pole', label: '¿Quién obtendrá la pole position?', type: 'driver', points: 3, options: DRIVERS_2027, isFixed: true },
+  { id: 'q11', label: '¿Quién quedara 11° en la qualy?', type: 'driver', points: 2, options: DRIVERS_2027, isFixed: true },
+  { id: 'q17', label: '¿Quién quedara 17° en la qualy?', type: 'driver', points: 2, options: DRIVERS_2027, isFixed: true },
+  { id: 'p1', label: '¿Quién quedara 1° en la carrera?', type: 'driver', points: 4, options: DRIVERS_2027, isFixed: true },
+  { id: 'p2', label: '¿Quién quedara 2° en la carrera?', type: 'driver', points: 3, options: DRIVERS_2027, isFixed: true },
+  { id: 'p3', label: '¿Quién quedara 3° en la carrera?', type: 'driver', points: 2, options: DRIVERS_2027, isFixed: true },
+  { id: 'fastest_lap', label: '¿Quién tendrá la vuelta rápida?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
+  { id: 'gain_lap2', label: '¿Qué piloto subirá mas posiciones desde la largada hasta la vuelta 2?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
+  { id: 'lose_lap2', label: '¿Qué piloto bajará mas posiciones desde la largada hasta la vuelta 2?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
+  { id: 'dotd', label: '¿Qué piloto obtendrá el Driver Of The Day?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
+  { id: 'fastest_pitstop', label: '¿Qué equipo hará el pitstop mas rápido?', type: 'team', points: 1, options: TEAMS_2027, isFixed: true },
+  { id: 'most_team_points', label: '¿Qué equipo hará mas puntos entre sus dos pilotos?', type: 'team', points: 1, options: TEAMS_2027, isFixed: true },
+  ...TEAM_LINEUPS_2027.map(({ team, drivers }) => ({
+    id: `h2h_${team.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+    label: `¿Qué piloto del equipo ${team} quedará por delante en la carrera?`,
+    type: 'h2h',
+    points: 1,
+    options: [
+      drivers[0],
+      drivers[1],
+      'Ambos abandonan (cuenta DNF, DNS y/o DSQ)',
+    ],
+    isFixed: true,
+  })),
+  { id: 'dnf_count', label: '¿Cuántos abandonos habrán en la carrera?', type: 'approx', points: 1, options: NUMBERS_1_TO_22, isFixed: true },
+  { id: 'lapped_count', label: '¿Cuántos pilotos quedaran doblados en la carrera?', type: 'approx', points: 1, options: NUMBERS_1_TO_22, isFixed: true },
+  { id: 'poleman_wins', label: '¿El poleman ganara la carrera?', type: 'choice', points: 1, options: ['Sí', 'No'], isFixed: true },
+];
 
 const DEFAULT_QUESTIONS = [
   { id: 'pole', label: 'Pole Position', type: 'driver', points: 5, options: DRIVERS_2027 },
@@ -203,9 +279,11 @@ const DEFAULT_QUESTIONS = [
 ];
 
 const DEFAULT_SPRINT_QUESTIONS = [
-  { id: 'sprint_pole', label: 'Sprint Pole / P1', type: 'driver', points: 4, options: DRIVERS_2027 },
-  { id: 'sprint_p2', label: 'Sprint P2', type: 'driver', points: 3, options: DRIVERS_2027 },
-  { id: 'sprint_p3', label: 'Sprint P3', type: 'driver', points: 2, options: DRIVERS_2027 },
+  { id: 'sprint_pole', label: '¿Quién obtendrá la pole position de la Carrera Sprint?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
+  { id: 'sprint_winner', label: '¿Quién ganara la Carrera Sprint?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
+  { id: 'sprint_p8', label: '¿Quién será el ultimo en puntuar en la Carrera Sprint? (8° puesto)', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
+  { id: 'sprint_pitstops', label: '¿Cuántas paradas habrá en boxes? (No Stop and Go ni Abandonos)', type: 'approx_text', points: 1, options: [], isFixed: true },
+  { id: 'sprint_sc_vsc', label: '¿Habrá SC/VSC en la Carrera Sprint?', type: 'choice', points: 1, options: ['Sí', 'No'], isFixed: true },
 ];
 
 const NORMAL_SESSION_NAMES = [
@@ -363,6 +441,18 @@ export default function App() {
   const [editingRaceId, setEditingRaceId] = useState('');
   const [resultsDraft, setResultsDraft] = useState({});
   const [questionsDraft, setQuestionsDraft] = useState(DEFAULT_QUESTIONS);
+  const [bonusDraft, setBonusDraft] = useState({
+    label: '',
+    points: 1,
+    isApprox: false,
+    optionsText: '',
+  });
+  const [sprintBonusDraft, setSprintBonusDraft] = useState({
+    label: '',
+    points: 1,
+    isApprox: false,
+    optionsText: '',
+  });
   const [adminToast, setAdminToast] = useState('');
   const [expandedCalendarRaceId, setExpandedCalendarRaceId] = useState('');
   const [scheduleEditorRaceId, setScheduleEditorRaceId] = useState('');
@@ -882,13 +972,71 @@ export default function App() {
     }
   };
 
+  const handleAddBonusQuestion = () => {
+    const label = bonusDraft.label.trim();
+    if (!label) {
+      notifyAdmin('Escribí la pregunta bonus antes de agregarla.');
+      return;
+    }
+    const options = bonusDraft.optionsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const newBonus = {
+      id: `bonus_${Date.now()}`,
+      label,
+      type: bonusDraft.isApprox ? 'approx' : 'choice',
+      points: Number(bonusDraft.points) || 1,
+      options,
+      isBonus: true,
+    };
+    setQuestionsDraft((prev) => [...prev, newBonus]);
+    setBonusDraft({ label: '', points: 1, isApprox: false, optionsText: '' });
+    notifyAdmin('Pregunta bonus agregada. Tocá "Guardar Resultados y Puntajes" para confirmar.');
+  };
+
+  const handleRemoveBonusQuestion = (questionId) => {
+    setQuestionsDraft((prev) => prev.filter((q) => q.id !== questionId));
+  };
+
+  const handleAddSprintBonusQuestion = () => {
+    const label = sprintBonusDraft.label.trim();
+    if (!label) {
+      notifyAdmin('Escribí la pregunta bonus de la Sprint antes de agregarla.');
+      return;
+    }
+    const options = sprintBonusDraft.optionsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    const newSprintBonus = {
+      id: `sprint_bonus_${Date.now()}`,
+      label,
+      type: sprintBonusDraft.isApprox ? (options.length ? 'approx' : 'approx_text') : 'choice',
+      points: Number(sprintBonusDraft.points) || 1,
+      options,
+      isBonus: true,
+    };
+    setSprintTemplate((prev) => [...prev, newSprintBonus]);
+    setSprintBonusDraft({ label: '', points: 1, isApprox: false, optionsText: '' });
+    notifyAdmin('Pregunta bonus de Sprint agregada. Tocá "Guardar Plantilla Sprint" para confirmar.');
+  };
+
+  const handleRemoveSprintBonusQuestion = (questionId) => {
+    setSprintTemplate((prev) => prev.filter((q) => q.id !== questionId));
+  };
+
   const handleSaveSprintTemplate = async () => {
     if (!isAdmin) return;
     try {
-      await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprint'), {
-        questions: sprintTemplate,
-      });
-      notifyAdmin('Plantilla fija de Sprint guardada.');
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprint'),
+        { questions: sprintTemplate, updatedAt: Date.now() },
+        { merge: true }
+      );
+      notifyAdmin('Plantilla Sprint guardada correctamente.');
     } catch (err) {
       console.error(err);
       notifyAdmin('Error guardando plantilla Sprint.');
@@ -1197,11 +1345,23 @@ export default function App() {
                         }`}
                       >
                         <div className="flex items-center justify-between mb-1.5">
-                          <label className="text-xs font-bold text-white">{q.label}</label>
+                          <label className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
+                            <span>{q.label}</span>
+                            {isApprox && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-400 text-zinc-950 text-[10px] font-black uppercase">
+                                Aproximación
+                              </span>
+                            )}
+                            {q.isBonus && (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase">
+                                Bonus
+                              </span>
+                            )}
+                          </label>
                           <span className="text-[11px] font-bold text-[#E10600]">+{q.points} pts</span>
                         </div>
 
-                        {q.type === 'approx' ? (
+                        {q.type === 'approx' && !(q.options && q.options.length) ? (
                           <input
                             type="number"
                             min="0"
@@ -1234,31 +1394,68 @@ export default function App() {
 
                 {selectedRace.hasSprint && (
                   <div className="border-t border-zinc-800 pt-4 space-y-3">
-                    <div className="flex items-center gap-2 text-amber-400 font-bold text-sm">
-                      <Zap className="w-4 h-4" />
-                      Sprint Weekend (Plantilla Fija)
+                    <div className="flex items-center gap-2 text-sky-300 font-bold text-sm">
+                      <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
+                        Sprint
+                      </span>
+                      <span>Preguntas de la Carrera Sprint</span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      {sprintTemplate.map((sq) => (
-                        <div key={sq.id} className="bg-[#0b0b0d] border border-zinc-800 rounded-xl p-3">
-                          <label className="block text-xs font-semibold text-zinc-300 mb-1">
-                            {sq.label} (+{sq.points} pts)
-                          </label>
-                          <select
-                            disabled={selectedRace.locked}
-                            value={sprintDraft[sq.id] ?? ''}
-                            onChange={(e) => setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value })}
-                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white"
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {sprintTemplate.map((sq) => {
+                        const isApprox = sq.type === 'approx' || sq.type === 'approx_text';
+                        return (
+                          <div
+                            key={sq.id}
+                            className={`bg-[#0b0b0d] rounded-xl p-3 ${
+                              isApprox ? 'border-2 border-amber-400' : 'border border-sky-500/40'
+                            }`}
                           >
-                            <option value="">Seleccionar...</option>
-                            {DRIVERS_2027.map((d) => (
-                              <option key={d} value={d}>
-                                {d}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      ))}
+                            <label className="flex flex-wrap items-center justify-between gap-1 text-xs font-semibold text-zinc-200 mb-1.5">
+                              <span className="flex flex-wrap items-center gap-1.5">
+                                <span>{sq.label}</span>
+                                <span className="px-1.5 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
+                                  Sprint
+                                </span>
+                                {isApprox && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-400 text-zinc-950 text-[10px] font-black uppercase">
+                                    Aproximación
+                                  </span>
+                                )}
+                                {sq.isBonus && (
+                                  <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase">
+                                    Bonus
+                                  </span>
+                                )}
+                              </span>
+                              <span className="text-[11px] font-bold text-sky-300">+{sq.points} pts</span>
+                            </label>
+                            {sq.type === 'approx_text' || (isApprox && !(sq.options && sq.options.length)) ? (
+                              <input
+                                type="text"
+                                disabled={selectedRace.locked}
+                                value={sprintDraft[sq.id] ?? ''}
+                                onChange={(e) => setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value })}
+                                placeholder="Escribí tu respuesta..."
+                                className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white"
+                              />
+                            ) : (
+                              <select
+                                disabled={selectedRace.locked}
+                                value={sprintDraft[sq.id] ?? ''}
+                                onChange={(e) => setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value })}
+                                className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white"
+                              >
+                                <option value="">Seleccionar...</option>
+                                {(sq.options && sq.options.length ? sq.options : DRIVERS_2027).map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -1685,7 +1882,7 @@ export default function App() {
               <div className="flex items-center gap-1.5 flex-wrap">
                 {[
                   { id: 'races', label: 'Carreras y Sesiones' },
-                  { id: 'score', label: 'Resultados & Puntos' },
+                  { id: 'score', label: 'Plantilla Carrera' },
                   { id: 'sprint', label: 'Plantilla Sprint' },
                   { id: 'users', label: 'Usuarios' },
                 ].map((sub) => (
@@ -2031,6 +2228,22 @@ export default function App() {
 
             {adminSubTab === 'score' && (
               <div className="space-y-4">
+                <div className="bg-[#0b0b0d] border border-zinc-800 rounded-xl p-3.5 space-y-2">
+                  <p className="text-xs font-black uppercase text-amber-400">
+                    GPs de Plantilla Carrera (14 fechas)
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {CARRERA_TEMPLATE_GPS.map((gpName, idx) => (
+                      <span
+                        key={gpName}
+                        className="px-2.5 py-1 rounded-lg bg-[#141418] border border-zinc-700 text-[11px] font-semibold text-zinc-200"
+                      >
+                        {idx + 1}. {gpName}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
                 <select
                   value={editingRaceId}
                   onChange={(e) => setEditingRaceId(e.target.value)}
@@ -2038,32 +2251,63 @@ export default function App() {
                 >
                   {races.map((r) => (
                     <option key={r.id} value={r.id}>
-                      R{r.round} • {r.name}
+                      R{Number(r.round) || 1} • {r.name}
                     </option>
                   ))}
                 </select>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {questionsDraft.map((q, idx) => (
-                    <div key={q.id} className="bg-[#0b0b0d] border border-zinc-800 rounded-xl p-3 space-y-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-white">{q.label}</span>
-                        <label className="text-[11px] text-zinc-400 flex items-center gap-1">
-                          Pts:
-                          <input
-                            type="number"
-                            value={q.points}
-                            onChange={(e) => {
-                              const next = [...questionsDraft];
-                              next[idx] = { ...next[idx], points: Number(e.target.value) };
-                              setQuestionsDraft(next);
-                            }}
-                            className="w-16 bg-[#141418] border border-zinc-700 rounded px-2 py-1 text-white"
-                          />
-                        </label>
+                    <div
+                      key={q.id}
+                      className={`bg-[#0b0b0d] rounded-xl p-3 space-y-2 ${
+                        q.type === 'approx'
+                          ? 'border-2 border-amber-400'
+                          : 'border border-zinc-800'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
+                          <span>{q.label}</span>
+                          {q.type === 'approx' && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-400 text-zinc-950 text-[10px] font-black uppercase">
+                              Aproximación
+                            </span>
+                          )}
+                          {q.isBonus && (
+                            <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase">
+                              Bonus
+                            </span>
+                          )}
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <label className="text-[11px] text-zinc-400 flex items-center gap-1">
+                            Pts:
+                            <input
+                              type="number"
+                              value={q.points}
+                              onChange={(e) => {
+                                const next = [...questionsDraft];
+                                next[idx] = { ...next[idx], points: Number(e.target.value) };
+                                setQuestionsDraft(next);
+                              }}
+                              className="w-16 bg-[#141418] border border-zinc-700 rounded px-2 py-1 text-white"
+                            />
+                          </label>
+                          {q.isBonus && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveBonusQuestion(q.id)}
+                              className="p-1 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
+                              title="Eliminar pregunta bonus"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
 
-                      {q.type === 'approx' ? (
+                      {q.type === 'approx' && !(q.options && q.options.length) ? (
                         <input
                           type="number"
                           value={resultsDraft[q.id] ?? ''}
@@ -2087,6 +2331,62 @@ export default function App() {
                   ))}
                 </div>
 
+                {/* APARTADO PARA PREGUNTAS EXTRAS (BONUS) */}
+                <div className="bg-[#0b0b0d] border border-dashed border-amber-500/50 rounded-xl p-4 space-y-3">
+                  <h4 className="text-xs font-black uppercase text-amber-400">
+                    Agregar pregunta extra (Bonus) para este GP
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <input
+                      type="text"
+                      value={bonusDraft.label}
+                      onChange={(e) => setBonusDraft({ ...bonusDraft, label: e.target.value })}
+                      placeholder="Ej: ¿Habrá Safety Car en las primeras 5 vueltas?"
+                      className="sm:col-span-6 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      value={bonusDraft.points}
+                      onChange={(e) =>
+                        setBonusDraft({ ...bonusDraft, points: Number(e.target.value) })
+                      }
+                      placeholder="Pts"
+                      className="sm:col-span-2 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                    <label className="sm:col-span-4 flex items-center gap-2 text-xs font-bold text-amber-300 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={bonusDraft.isApprox}
+                        onChange={(e) =>
+                          setBonusDraft({ ...bonusDraft, isApprox: e.target.checked })
+                        }
+                        className="accent-amber-400"
+                      />
+                      ¿Es de aproximación?
+                    </label>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      type="text"
+                      value={bonusDraft.optionsText}
+                      onChange={(e) =>
+                        setBonusDraft({ ...bonusDraft, optionsText: e.target.value })
+                      }
+                      placeholder="Opciones separadas por coma (Ej: Sí, No  o  1, 2, 3, 4)"
+                      className="flex-1 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddBonusQuestion}
+                      className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Agregar Bonus
+                    </button>
+                  </div>
+                </div>
+
                 <button
                   onClick={handleSaveRaceConfigAndResults}
                   className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
@@ -2097,31 +2397,156 @@ export default function App() {
             )}
 
             {adminSubTab === 'sprint' && (
-              <div className="space-y-3">
-                {sprintTemplate.map((sq, idx) => (
-                  <div key={sq.id} className="flex flex-wrap items-center gap-3 bg-[#0b0b0d] border border-zinc-800 rounded-lg p-3">
+              <div className="space-y-4">
+                <div className="bg-[#0b0b0d] border border-sky-500/40 rounded-xl p-3.5 space-y-2">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
+                      Sprint
+                    </span>
+                    <p className="text-xs font-black uppercase text-sky-300">
+                      Carreras con formato Sprint (10 fechas)
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SPRINT_TEMPLATE_GPS.map((gpName, idx) => (
+                      <span
+                        key={gpName}
+                        className="px-2.5 py-1 rounded-lg bg-[#141418] border border-sky-500/30 text-[11px] font-semibold text-zinc-200"
+                      >
+                        {idx + 1}. {gpName}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
+                      Sprint
+                    </span>
+                    <h4 className="text-xs font-black uppercase text-white">
+                      Preguntas de la Carrera Sprint
+                    </h4>
+                  </div>
+
+                  {sprintTemplate.map((sq, idx) => (
+                    <div
+                      key={sq.id}
+                      className={`flex flex-wrap items-center gap-3 bg-[#0b0b0d] rounded-lg p-3 ${
+                        sq.type === 'approx' || sq.type === 'approx_text'
+                          ? 'border-2 border-amber-400'
+                          : 'border border-sky-500/30'
+                      }`}
+                    >
+                      <input
+                        type="text"
+                        value={sq.label}
+                        onChange={(e) => {
+                          const next = [...sprintTemplate];
+                          next[idx] = { ...next[idx], label: e.target.value };
+                          setSprintTemplate(next);
+                        }}
+                        className="flex-1 min-w-[200px] bg-[#141418] border border-zinc-700 rounded px-3 py-1.5 text-sm text-white"
+                      />
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-sky-400/20 text-sky-300 border border-sky-500/40">
+                        {sq.type === 'approx_text'
+                          ? 'Aprox. texto libre'
+                          : sq.type === 'approx'
+                          ? 'Aproximación'
+                          : sq.type === 'choice'
+                          ? (sq.options || []).join(' / ') || 'Opción'
+                          : 'Pilotos'}
+                      </span>
+                      <input
+                        type="number"
+                        value={sq.points}
+                        onChange={(e) => {
+                          const next = [...sprintTemplate];
+                          next[idx] = { ...next[idx], points: Number(e.target.value) };
+                          setSprintTemplate(next);
+                        }}
+                        className="w-20 bg-[#141418] border border-zinc-700 rounded px-2.5 py-1.5 text-sm text-white"
+                      />
+                      {sq.isBonus && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveSprintBonusQuestion(sq.id)}
+                          className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
+                          title="Eliminar bonus Sprint"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* APARTADO PARA PREGUNTAS BONUS DE LA SPRINT */}
+                <div className="bg-[#0b0b0d] border border-dashed border-sky-400/60 rounded-xl p-4 space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
+                      Sprint Bonus
+                    </span>
+                    <h4 className="text-xs font-black uppercase text-sky-300">
+                      Agregar pregunta extra (Bonus) de la Sprint
+                    </h4>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                     <input
                       type="text"
-                      value={sq.label}
-                      onChange={(e) => {
-                        const next = [...sprintTemplate];
-                        next[idx] = { ...next[idx], label: e.target.value };
-                        setSprintTemplate(next);
-                      }}
-                      className="flex-1 min-w-[180px] bg-[#141418] border border-zinc-700 rounded px-3 py-1.5 text-sm text-white"
+                      value={sprintBonusDraft.label}
+                      onChange={(e) =>
+                        setSprintBonusDraft({ ...sprintBonusDraft, label: e.target.value })
+                      }
+                      placeholder="Ej: ¿Quién hará la vuelta rápida en la Sprint?"
+                      className="sm:col-span-6 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                     />
                     <input
                       type="number"
-                      value={sq.points}
-                      onChange={(e) => {
-                        const next = [...sprintTemplate];
-                        next[idx] = { ...next[idx], points: Number(e.target.value) };
-                        setSprintTemplate(next);
-                      }}
-                      className="w-20 bg-[#141418] border border-zinc-700 rounded px-2.5 py-1.5 text-sm text-white"
+                      min="1"
+                      value={sprintBonusDraft.points}
+                      onChange={(e) =>
+                        setSprintBonusDraft({
+                          ...sprintBonusDraft,
+                          points: Number(e.target.value),
+                        })
+                      }
+                      placeholder="Pts"
+                      className="sm:col-span-2 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                     />
+                    <label className="sm:col-span-4 flex items-center gap-2 text-xs font-bold text-amber-300 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={sprintBonusDraft.isApprox}
+                        onChange={(e) =>
+                          setSprintBonusDraft({ ...sprintBonusDraft, isApprox: e.target.checked })
+                        }
+                        className="accent-amber-400"
+                      />
+                      ¿Es de aproximación?
+                    </label>
                   </div>
-                ))}
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      type="text"
+                      value={sprintBonusDraft.optionsText}
+                      onChange={(e) =>
+                        setSprintBonusDraft({ ...sprintBonusDraft, optionsText: e.target.value })
+                      }
+                      placeholder="Opciones separadas por coma (vacío = texto libre)"
+                      className="flex-1 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddSprintBonusQuestion}
+                      className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-black flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Agregar Bonus Sprint
+                    </button>
+                  </div>
+                </div>
+
                 <button
                   onClick={handleSaveSprintTemplate}
                   className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
