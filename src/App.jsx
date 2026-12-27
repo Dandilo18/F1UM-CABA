@@ -275,13 +275,20 @@ const DEFAULT_QUESTIONS = [
   { id: 'poleman_wins', label: '¿El poleman ganara la carrera?', type: 'choice', points: 1, options: ['Sí', 'No'], isFixed: true },
 ];
 
-// Preguntas extra de Sprint (se suman sobre DEFAULT_QUESTIONS)
+// Preguntas extra de Sprint (exclusivas de la Sprint)
 const DEFAULT_SPRINT_EXTRA_QUESTIONS = [
   { id: 'sprint_pole', label: '¿Quién obtendrá la pole position de la Carrera Sprint?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
   { id: 'sprint_winner', label: '¿Quién ganara la Carrera Sprint?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
   { id: 'sprint_p8', label: '¿Quién será el ultimo en puntuar en la Carrera Sprint? (8° puesto)', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
   { id: 'sprint_pitstops', label: '¿Cuántas paradas habrá en boxes? (No Stop and Go ni Abandonos)', type: 'approx_text', points: 1, options: [], isFixed: true },
   { id: 'sprint_sc_vsc', label: '¿Habrá SC/VSC en la Carrera Sprint?', type: 'choice', points: 1, options: ['Sí', 'No'], isFixed: true },
+];
+
+// Plantilla exclusiva para Pretemporada (separada de carreras y posiciones)
+const DEFAULT_PRESEASON_TEMPLATE = [
+  { id: 'championDriver', label: 'Campeón de Pilotos 2027', type: 'driver', options: DRIVERS_2027 },
+  { id: 'championTeam', label: 'Campeón de Constructores 2027', type: 'team', options: TEAMS_2027 },
+  { id: 'biggestSurprise', label: 'Mayor Sorpresa de la Temporada', type: 'team', options: TEAMS_2027 },
 ];
 
 const NORMAL_SESSION_NAMES = [
@@ -413,6 +420,12 @@ export default function App() {
   const [picks, setPicks] = useState([]);
   const [usersMeta, setUsersMeta] = useState([]);
   const [preseasonPicks, setPreseasonPicks] = useState([]);
+  const [preseasonTemplate, setPreseasonTemplate] = useState(DEFAULT_PRESEASON_TEMPLATE);
+  const [newPreseasonQuestion, setNewPreseasonQuestion] = useState({
+    label: '',
+    type: 'text',
+    optionsText: '',
+  });
   const [sprintExtraTemplate, setSprintExtraTemplate] = useState(DEFAULT_SPRINT_EXTRA_QUESTIONS);
 
   // Selección activa de carrera
@@ -423,11 +436,7 @@ export default function App() {
   const [saveBanner, setSaveBanner] = useState('');
 
   // Pretemporada draft
-  const [preseasonDraft, setPreseasonDraft] = useState({
-    championDriver: DRIVERS_2027[0],
-    championTeam: TEAMS_2027[0],
-    biggestSurprise: TEAMS_2027[4],
-  });
+  const [preseasonDraft, setPreseasonDraft] = useState({});
   const [preseasonSavedMsg, setPreseasonSavedMsg] = useState('');
 
   // Perfil draft
@@ -474,25 +483,148 @@ export default function App() {
     [user]
   );
 
-  // Perfil del usuario actual (evita ReferenceError: currentUserMeta is not defined)
-  const currentUserMeta = useMemo(() => {
-    if (!user || user.isAnonymous) return null;
-    const byId = usersMeta.find((u) => u.id === user.uid || u.uid === user.uid);
-    if (byId) return byId;
-    const emailLower = (user.email || '').toLowerCase();
-    return usersMeta.find((u) => (u.email || '').toLowerCase() === emailLower) || null;
-  }, [usersMeta, user]);
-
-  // Plantilla Sprint combinada: hereda TODAS las preguntas de Plantilla Carrera + extras de Sprint
-  const sprintFullTemplate = useMemo(
-    () => [...DEFAULT_QUESTIONS, ...mergeWithDefaultQuestions(sprintExtraTemplate, DEFAULT_SPRINT_EXTRA_QUESTIONS)],
-    [sprintExtraTemplate]
-  );
-
-  // Preguntas exclusivas de Sprint para la sección Sprint en Mis Prodes
+  // Solo preguntas propias de Sprint (sin mezclar las de Plantilla Carrera)
   const sprintOnlyQuestions = useMemo(
     () => mergeWithDefaultQuestions(sprintExtraTemplate, DEFAULT_SPRINT_EXTRA_QUESTIONS),
     [sprintExtraTemplate]
+  );
+
+  useEffect(() => {
+    document.title = 'F1UM CABA';
+  }, []);
+
+  useEffect(() => {
+    let unsubscribeAuth = () => {};
+    let active = true;
+
+    (async () => {
+      try {
+        await setPersistence(auth, browserLocalPersistence);
+      } catch (err) {
+        console.error('Error configurando persistencia auth:', err);
+      }
+
+      if (!active) return;
+      unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
+        if (!active) return;
+        setUser(currentUser);
+        setLoading(false);
+      });
+    })();
+
+    return () => {
+      active = false;
+      unsubscribeAuth();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user || user.isAnonymous) return;
+
+    const racesRef = collection(db, 'artifacts', appId, 'public', 'data', 'races');
+    const picksRef = collection(db, 'artifacts', appId, 'public', 'data', 'picks');
+    const usersRef = collection(db, 'artifacts', appId, 'public', 'data', 'users');
+    const preseasonRef = collection(db, 'artifacts', appId, 'public', 'data', 'preseason');
+    const configRef = doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprint');
+    const preseasonConfigRef = doc(db, 'artifacts', appId, 'public', 'data', 'config', 'preseason');
+
+    const unsubRaces = onSnapshot(
+      racesRef,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((r) => r.id !== 'gp-01');
+        list.sort((a, b) => (Number(a.round) || 99) - (Number(b.round) || 99));
+        setRaces(list);
+        if (list.length === 0) {
+          setSelectedRaceId('');
+          setSelectedRankingRaceId('');
+          setEditingRaceId('');
+        } else {
+          setSelectedRaceId((prev) => (list.some((r) => r.id === prev) ? prev : list[0].id));
+          setSelectedRankingRaceId((prev) =>
+            list.some((r) => r.id === prev) ? prev : list[0].id
+          );
+          setEditingRaceId((prev) => (list.some((r) => r.id === prev) ? prev : list[0].id));
+        }
+      },
+      (err) => {
+        console.error('Error leyendo races:', err);
+        setRaces([]);
+      }
+    );
+
+    const unsubPicks = onSnapshot(
+      picksRef,
+      (snap) => setPicks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Error leyendo picks:', err)
+    );
+
+    const unsubUsers = onSnapshot(
+      usersRef,
+      (snap) => setUsersMeta(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Error leyendo users:', err)
+    );
+
+    const unsubPreseason = onSnapshot(
+      preseasonRef,
+      (snap) => setPreseasonPicks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => console.error('Error leyendo preseason:', err)
+    );
+
+    const unsubPreseasonConfig = onSnapshot(
+      preseasonConfigRef,
+      (snap) => {
+        if (snap.exists() && Array.isArray(snap.data().questions) && snap.data().questions.length) {
+          setPreseasonTemplate(snap.data().questions);
+        }
+      },
+      (err) => console.error('Error leyendo preseason config:', err)
+    );
+
+    const unsubSprint = onSnapshot(
+      configRef,
+      (snap) => {
+        if (snap.exists() && Array.isArray(snap.data().questions)) {
+          const filtered = snap
+            .data()
+            .questions.filter((q) => !DEFAULT_QUESTIONS.some((dq) => dq.id === q.id));
+          setSprintExtraTemplate(
+            filtered.length ? filtered : DEFAULT_SPRINT_EXTRA_QUESTIONS
+          );
+        }
+      },
+      (err) => console.error('Error leyendo sprint config:', err)
+    );
+
+    return () => {
+      unsubRaces();
+      unsubPicks();
+      unsubUsers();
+      unsubPreseason();
+      unsubPreseasonConfig();
+      unsubSprint();
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || user.isAnonymous) return;
+    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'users', user.uid);
+    setDoc(
+      ref,
+      {
+        uid: user.uid,
+        email: (user.email || '').toLowerCase(),
+        role: ADMIN_EMAILS.includes((user.email || '').toLowerCase()) ? 'admin' : 'user',
+        lastSeen: Date.now(),
+      },
+      { merge: true }
+    ).catch((err) => console.error('Error sincronizando usuario:', err));
+  }, [user]);
+
+  const currentUserMeta = useMemo(
+    () => usersMeta.find((u) => u.id === user?.uid) || null,
+    [usersMeta, user]
   );
 
   useEffect(() => {
@@ -504,100 +636,27 @@ export default function App() {
     });
   }, [currentUserMeta, user]);
 
-  // Escuchar sesión de Firebase Auth
-  useEffect(() => {
-    let active = true;
-    setPersistence(auth, browserLocalPersistence).catch(() => {});
-
-    const unsubscribe = onAuthStateChanged(
-      auth,
-      (firebaseUser) => {
-        if (!active) return;
-        setUser(firebaseUser || null);
-        setLoading(false);
-      },
-      (err) => {
-        console.error('Error en onAuthStateChanged:', err);
-        if (active) setLoading(false);
-      }
-    );
-
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, []);
-
-  // Suscripciones en tiempo real a Firestore
-  useEffect(() => {
-    if (!user || user.isAnonymous) {
-      setRaces([]);
-      setPicks([]);
-      setUsersMeta([]);
-      setPreseasonPicks([]);
-      return;
-    }
-
-    const basePath = ['artifacts', appId, 'public', 'data'];
-
-    const unsubRaces = onSnapshot(
-      collection(db, ...basePath, 'races'),
-      (snap) => {
-        const list = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (Number(a.round) || 0) - (Number(b.round) || 0));
-        setRaces(list);
-        if (list.length > 0) {
-          setSelectedRaceId((prev) => prev || list[0].id);
-          setSelectedRankingRaceId((prev) => prev || list[0].id);
-          setEditingRaceId((prev) => prev || list[0].id);
-          setScheduleEditorRaceId((prev) => prev || list[0].id);
-        }
-      },
-      (err) => console.error('Error leyendo races:', err)
-    );
-
-    const unsubPicks = onSnapshot(
-      collection(db, ...basePath, 'picks'),
-      (snap) => setPicks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (err) => console.error('Error leyendo picks:', err)
-    );
-
-    const unsubUsers = onSnapshot(
-      collection(db, ...basePath, 'users'),
-      (snap) => setUsersMeta(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (err) => console.error('Error leyendo users:', err)
-    );
-
-    const unsubPreseason = onSnapshot(
-      collection(db, ...basePath, 'preseason'),
-      (snap) => setPreseasonPicks(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (err) => console.error('Error leyendo preseason:', err)
-    );
-
-    const unsubSprintConfig = onSnapshot(
-      doc(db, ...basePath, 'config', 'sprint'),
-      (snap) => {
-        if (snap.exists() && Array.isArray(snap.data()?.questions)) {
-          setSprintExtraTemplate(snap.data().questions);
-        }
-      },
-      (err) => console.error('Error leyendo config/sprint:', err)
-    );
-
-    return () => {
-      unsubRaces();
-      unsubPicks();
-      unsubUsers();
-      unsubPreseason();
-      unsubSprintConfig();
-    };
-  }, [user]);
-
   const selectedRace = useMemo(
     () => races.find((r) => r.id === selectedRaceId) || races[0] || null,
     [races, selectedRaceId]
   );
+
+  // Carreras visibles en "Cargar Prode": Abiertas o Terminadas (las bloqueadas no aparecen)
+  const selectableProdeRaces = useMemo(
+    () => races.filter((r) => Boolean(r.finished) || !r.locked),
+    [races]
+  );
+
+  useEffect(() => {
+    if (selectableProdeRaces.length === 0) {
+      setSelectedRaceId('');
+      return;
+    }
+    if (!selectableProdeRaces.some((r) => r.id === selectedRaceId)) {
+      const openRace = selectableProdeRaces.find((r) => !r.finished && !r.locked);
+      setSelectedRaceId((openRace || selectableProdeRaces[0]).id);
+    }
+  }, [selectableProdeRaces, selectedRaceId]);
 
   useEffect(() => {
     if (!selectedRace || !user) return;
@@ -611,14 +670,20 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     const mine = preseasonPicks.find((p) => p.userId === user.uid);
-    if (mine) {
-      setPreseasonDraft({
-        championDriver: mine.championDriver || DRIVERS_2027[0],
-        championTeam: mine.championTeam || TEAMS_2027[0],
-        biggestSurprise: mine.biggestSurprise || TEAMS_2027[4],
-      });
-    }
-  }, [preseasonPicks, user]);
+    const baseDraft = {};
+    preseasonTemplate.forEach((q) => {
+      if (mine?.answers && mine.answers[q.id] !== undefined) {
+        baseDraft[q.id] = mine.answers[q.id];
+      } else if (mine && mine[q.id] !== undefined) {
+        baseDraft[q.id] = mine[q.id];
+      } else if (q.options?.length) {
+        baseDraft[q.id] = q.options[0];
+      } else {
+        baseDraft[q.id] = '';
+      }
+    });
+    setPreseasonDraft(baseDraft);
+  }, [preseasonPicks, preseasonTemplate, user]);
 
   useEffect(() => {
     const r = races.find((item) => item.id === editingRaceId) || races[0];
@@ -752,6 +817,10 @@ export default function App() {
   const handleSavePick = async (e) => {
     e.preventDefault();
     if (!user || user.isAnonymous || !selectedRace) return;
+    if (selectedRace.finished) {
+      setSaveBanner('Esta carrera está terminada: solo podés revisar tus respuestas.');
+      return;
+    }
     if (selectedRace.locked) {
       setSaveBanner('Esta carrera está bloqueada por administración.');
       return;
@@ -789,7 +858,10 @@ export default function App() {
         {
           userId: user.uid,
           email: (user.email || '').toLowerCase(),
-          ...preseasonDraft,
+          answers: preseasonDraft,
+          championDriver: preseasonDraft.championDriver || '',
+          championTeam: preseasonDraft.championTeam || '',
+          biggestSurprise: preseasonDraft.biggestSurprise || '',
           updatedAt: Date.now(),
         },
         { merge: true }
@@ -798,6 +870,43 @@ export default function App() {
       setTimeout(() => setPreseasonSavedMsg(''), 3000);
     } catch (err) {
       console.error('Error guardando pretemporada:', err);
+    }
+  };
+
+  const handleAddPreseasonQuestion = () => {
+    const cleanLabel = (newPreseasonQuestion.label || '').trim();
+    if (!cleanLabel) {
+      notifyAdmin('Escribí la pregunta de pretemporada.');
+      return;
+    }
+    const options = (newPreseasonQuestion.optionsText || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const id = `pre_${Date.now()}`;
+    const type =
+      newPreseasonQuestion.type === 'choice' && options.length ? 'choice' : newPreseasonQuestion.type;
+    setPreseasonTemplate((prev) => [...prev, { id, label: cleanLabel, type, options }]);
+    setNewPreseasonQuestion({ label: '', type: 'text', optionsText: '' });
+    notifyAdmin('Pregunta agregada. Tocá "Guardar Plantilla Pretemporada".');
+  };
+
+  const handleRemovePreseasonQuestion = (qId) => {
+    setPreseasonTemplate((prev) => prev.filter((q) => q.id !== qId));
+  };
+
+  const handleSavePreseasonTemplate = async () => {
+    if (!isAdmin) return;
+    try {
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'config', 'preseason'),
+        { questions: preseasonTemplate, updatedAt: Date.now() },
+        { merge: true }
+      );
+      notifyAdmin('Plantilla de Pretemporada guardada.');
+    } catch (err) {
+      console.error(err);
+      notifyAdmin('Error guardando Plantilla de Pretemporada.');
     }
   };
 
@@ -860,6 +969,7 @@ export default function App() {
         weekendLabel: computedLabel,
         hasSprint,
         locked: false,
+        finished: false,
         sessions: applySessionTemplate(hasSprint, scheduleDraft.sessions || []),
         questions: DEFAULT_QUESTIONS,
         results: {},
@@ -881,8 +991,25 @@ export default function App() {
     try {
       await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
         locked: !race.locked,
+        finished: false,
       });
       notifyAdmin(`${race.name} ${!race.locked ? 'bloqueada' : 'desbloqueada'}.`);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleToggleFinished = async (race) => {
+    if (!isAdmin) return;
+    const nextFinished = !race.finished;
+    try {
+      await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', race.id), {
+        finished: nextFinished,
+        locked: nextFinished ? true : race.locked,
+      });
+      notifyAdmin(
+        `${race.name} marcada como ${nextFinished ? 'Terminado' : 'Abierta'}.`
+      );
     } catch (err) {
       console.error(err);
     }
@@ -1266,23 +1393,34 @@ export default function App() {
               <div>
                 <h2 className="text-lg font-black uppercase text-white">Cargar Prode</h2>
                 <p className="text-xs text-zinc-400">
-                  Seleccioná un Gran Premio y completá tus pronósticos antes del bloqueo.
+                  Carreras abiertas para cargar y carreras terminadas para revisar tus respuestas.
                 </p>
               </div>
               <select
                 value={selectedRaceId}
                 onChange={(e) => setSelectedRaceId(e.target.value)}
-                className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white min-w-[240px]"
+                disabled={selectableProdeRaces.length === 0}
+                className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white min-w-[240px] disabled:opacity-50"
               >
-                {races.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    R{r.round} • {r.name} {r.locked ? '(Bloqueada)' : ''}
-                  </option>
-                ))}
+                {selectableProdeRaces.length === 0 ? (
+                  <option value="">No hay carreras disponibles</option>
+                ) : (
+                  selectableProdeRaces.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      R{r.round} • {r.name} {r.finished ? '(Terminado)' : ''}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
-            {selectedRace && (
+            {selectableProdeRaces.length === 0 && (
+              <div className="bg-[#141418] border border-zinc-800 rounded-xl p-8 text-center text-sm text-zinc-400">
+                No hay carreras abiertas ni terminadas para mostrar en este momento.
+              </div>
+            )}
+
+            {selectedRace && (Boolean(selectedRace.finished) || !selectedRace.locked) && (
               <form
                 onSubmit={handleSavePick}
                 className="bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-5"
@@ -1296,7 +1434,11 @@ export default function App() {
                       {selectedRace.circuit} • {selectedRace.date}
                     </p>
                   </div>
-                  {selectedRace.locked ? (
+                  {selectedRace.finished ? (
+                    <span className="text-xs font-black px-3 py-1 rounded bg-white text-zinc-950 border border-zinc-200 uppercase tracking-wide">
+                      Terminado
+                    </span>
+                  ) : selectedRace.locked ? (
                     <span className="text-xs font-bold px-2.5 py-1 rounded bg-red-950 border border-red-700 text-red-300">
                       Bloqueada
                     </span>
@@ -1310,6 +1452,7 @@ export default function App() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {mergeWithDefaultQuestions(selectedRace.questions, DEFAULT_QUESTIONS).map((q) => {
                     const isApprox = q.type === 'approx';
+                    const isReadOnly = Boolean(selectedRace.locked || selectedRace.finished);
                     return (
                       <div
                         key={q.id}
@@ -1339,18 +1482,18 @@ export default function App() {
                             type="number"
                             min="0"
                             max="24"
-                            disabled={selectedRace.locked}
+                            disabled={isReadOnly}
                             value={pickDraft[q.id] ?? ''}
                             onChange={(e) => setPickDraft({ ...pickDraft, [q.id]: e.target.value })}
                             placeholder="Ej: 3"
-                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
                           />
                         ) : (
                           <select
-                            disabled={selectedRace.locked}
+                            disabled={isReadOnly}
                             value={pickDraft[q.id] ?? ''}
                             onChange={(e) => setPickDraft({ ...pickDraft, [q.id]: e.target.value })}
-                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
                           >
                             <option value="">Seleccionar...</option>
                             {(q.options || []).map((opt) => (
@@ -1376,6 +1519,7 @@ export default function App() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {sprintOnlyQuestions.map((sq) => {
                         const isApprox = sq.type === 'approx' || sq.type === 'approx_text';
+                        const isReadOnly = Boolean(selectedRace.locked || selectedRace.finished);
                         return (
                           <div
                             key={sq.id}
@@ -1405,18 +1549,18 @@ export default function App() {
                             {sq.type === 'approx_text' || (isApprox && !(sq.options && sq.options.length)) ? (
                               <input
                                 type="text"
-                                disabled={selectedRace.locked}
+                                disabled={isReadOnly}
                                 value={sprintDraft[sq.id] ?? ''}
                                 onChange={(e) => setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value })}
                                 placeholder="Escribí tu respuesta..."
-                                className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white"
+                                className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white disabled:opacity-70"
                               />
                             ) : (
                               <select
-                                disabled={selectedRace.locked}
+                                disabled={isReadOnly}
                                 value={sprintDraft[sq.id] ?? ''}
                                 onChange={(e) => setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value })}
-                                className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white"
+                                className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white disabled:opacity-70"
                               >
                                 <option value="">Seleccionar...</option>
                                 {(sq.options && sq.options.length ? sq.options : DRIVERS_2027).map((opt) => (
@@ -1440,14 +1584,20 @@ export default function App() {
                   </div>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={selectedRace.locked}
-                  className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] disabled:opacity-50 text-white text-sm font-bold flex items-center gap-2"
-                >
-                  <Save className="w-4 h-4" />
-                  Guardar Prode
-                </button>
+                {selectedRace.finished ? (
+                  <div className="px-4 py-2.5 rounded-lg bg-white text-zinc-950 text-xs font-black uppercase tracking-wide inline-flex items-center gap-2">
+                    Terminado • Solo lectura (revisión de respuestas)
+                  </div>
+                ) : (
+                  <button
+                    type="submit"
+                    disabled={selectedRace.locked}
+                    className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] disabled:opacity-50 text-white text-sm font-bold flex items-center gap-2"
+                  >
+                    <Save className="w-4 h-4" />
+                    Guardar Prode
+                  </button>
+                )}
               </form>
             )}
 
@@ -1459,48 +1609,40 @@ export default function App() {
                     Prodes de Pretemporada 2027
                   </h3>
                   <p className="text-xs text-zinc-400">
-                    Pronósticos generales de campeonato, separados de la tabla de carreras.
+                    Plantilla exclusiva de pretemporada, separada de la tabla de carreras.
                   </p>
                 </div>
               </div>
 
               <form onSubmit={handleSavePreseason} className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Campeón de Pilotos</label>
-                  <select
-                    value={preseasonDraft.championDriver}
-                    onChange={(e) => setPreseasonDraft({ ...preseasonDraft, championDriver: e.target.value })}
-                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  >
-                    {DRIVERS_2027.map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Campeón de Constructores</label>
-                  <select
-                    value={preseasonDraft.championTeam}
-                    onChange={(e) => setPreseasonDraft({ ...preseasonDraft, championTeam: e.target.value })}
-                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  >
-                    {TEAMS_2027.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs text-zinc-400 mb-1">Mayor Sorpresa</label>
-                  <select
-                    value={preseasonDraft.biggestSurprise}
-                    onChange={(e) => setPreseasonDraft({ ...preseasonDraft, biggestSurprise: e.target.value })}
-                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  >
-                    {TEAMS_2027.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                </div>
+                {preseasonTemplate.map((q) => (
+                  <div key={q.id}>
+                    <label className="block text-xs text-zinc-400 mb-1">{q.label}</label>
+                    {q.options && q.options.length > 0 ? (
+                      <select
+                        value={preseasonDraft[q.id] ?? ''}
+                        onChange={(e) =>
+                          setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value })
+                        }
+                        className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                      >
+                        {q.options.map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={preseasonDraft[q.id] ?? ''}
+                        onChange={(e) =>
+                          setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value })
+                        }
+                        placeholder="Escribí tu respuesta..."
+                        className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                      />
+                    )}
+                  </div>
+                ))}
                 <div className="md:col-span-3 flex items-center gap-3">
                   <button
                     type="submit"
@@ -1519,9 +1661,9 @@ export default function App() {
                   <thead>
                     <tr className="border-b border-zinc-800 text-zinc-400 uppercase">
                       <th className="py-2 pr-3">Jugador</th>
-                      <th className="py-2 px-3">Piloto Campeón</th>
-                      <th className="py-2 px-3">Constructor</th>
-                      <th className="py-2 pl-3">Sorpresa</th>
+                      {preseasonTemplate.map((q) => (
+                        <th key={q.id} className="py-2 px-3">{q.label}</th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -1532,15 +1674,17 @@ export default function App() {
                           <td className="py-2 pr-3 font-semibold text-white">
                             {meta?.nickname || row.email?.split('@')[0] || row.userId.slice(0, 6)}
                           </td>
-                          <td className="py-2 px-3">{row.championDriver}</td>
-                          <td className="py-2 px-3">{row.championTeam}</td>
-                          <td className="py-2 pl-3">{row.biggestSurprise}</td>
+                          {preseasonTemplate.map((q) => (
+                            <td key={q.id} className="py-2 px-3">
+                              {row.answers?.[q.id] ?? row[q.id] ?? '—'}
+                            </td>
+                          ))}
                         </tr>
                       );
                     })}
                     {preseasonPicks.length === 0 && (
                       <tr>
-                        <td colSpan={4} className="py-4 text-center text-zinc-500">
+                        <td colSpan={1 + preseasonTemplate.length} className="py-4 text-center text-zinc-500">
                           Todavía no hay pronósticos de pretemporada cargados.
                         </td>
                       </tr>
@@ -1857,6 +2001,7 @@ export default function App() {
                   { id: 'races', label: 'Carreras y Sesiones' },
                   { id: 'score', label: 'Plantilla Carrera' },
                   { id: 'sprint', label: 'Plantilla Sprint' },
+                  { id: 'preseason', label: 'Plantilla Pretemporada' },
                   { id: 'users', label: 'Usuarios' },
                 ].map((sub) => (
                   <button
@@ -2165,6 +2310,17 @@ export default function App() {
                         </button>
                         <button
                           type="button"
+                          onClick={() => handleToggleFinished(r)}
+                          className={`px-2.5 py-1 rounded font-black border transition ${
+                            r.finished
+                              ? 'bg-white text-zinc-950 border-white'
+                              : 'bg-zinc-900 text-white border-zinc-600 hover:bg-white hover:text-zinc-950'
+                          }`}
+                        >
+                          Terminado
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleDeleteRace(r.id)}
                           className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-200"
                           title="Eliminar"
@@ -2380,7 +2536,7 @@ export default function App() {
                     </h4>
                   </div>
 
-                  {sprintExtraTemplate.map((sq, idx) => (
+                  {sprintOnlyQuestions.map((sq, idx) => (
                     <div
                       key={sq.id}
                       className={`flex flex-wrap items-center gap-3 bg-[#0b0b0d] rounded-lg p-3 ${
@@ -2502,6 +2658,114 @@ export default function App() {
                   className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
                 >
                   Guardar Plantilla Sprint
+                </button>
+              </div>
+            )}
+
+            {adminSubTab === 'preseason' && (
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-black uppercase text-amber-400">
+                    Plantilla Exclusiva de Pretemporada
+                  </h3>
+                  <p className="text-xs text-zinc-400">
+                    Estas preguntas aplican solo al prode de pretemporada y no suman a la tabla de carreras.
+                  </p>
+                </div>
+
+                <div className="space-y-2.5">
+                  {preseasonTemplate.map((q, idx) => (
+                    <div
+                      key={q.id}
+                      className="flex flex-wrap items-center gap-3 bg-[#0b0b0d] border border-zinc-800 rounded-lg p-3"
+                    >
+                      <input
+                        type="text"
+                        value={q.label}
+                        onChange={(e) => {
+                          const next = [...preseasonTemplate];
+                          next[idx] = { ...next[idx], label: e.target.value };
+                          setPreseasonTemplate(next);
+                        }}
+                        className="flex-1 min-w-[200px] bg-[#141418] border border-zinc-700 rounded px-3 py-1.5 text-sm text-white"
+                      />
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-500/40">
+                        {q.type === 'driver'
+                          ? 'Pilotos'
+                          : q.type === 'team'
+                          ? 'Equipos'
+                          : q.type === 'choice'
+                          ? 'Opciones'
+                          : 'Texto'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePreseasonQuestion(q.id)}
+                        className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
+                        title="Eliminar pregunta"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-[#0b0b0d] border border-dashed border-amber-500/50 rounded-xl p-4 space-y-3">
+                  <h4 className="text-xs font-black uppercase text-amber-400">
+                    Agregar pregunta de pretemporada
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <input
+                      type="text"
+                      value={newPreseasonQuestion.label}
+                      onChange={(e) =>
+                        setNewPreseasonQuestion({ ...newPreseasonQuestion, label: e.target.value })
+                      }
+                      placeholder="Ej: ¿Quién será el rookie del año?"
+                      className="sm:col-span-6 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                    <select
+                      value={newPreseasonQuestion.type}
+                      onChange={(e) =>
+                        setNewPreseasonQuestion({ ...newPreseasonQuestion, type: e.target.value })
+                      }
+                      className="sm:col-span-3 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    >
+                      <option value="text">Texto libre</option>
+                      <option value="driver">Lista de Pilotos</option>
+                      <option value="team">Lista de Equipos</option>
+                      <option value="choice">Opciones personalizadas</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleAddPreseasonQuestion}
+                      className="sm:col-span-3 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center justify-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Agregar
+                    </button>
+                  </div>
+                  {newPreseasonQuestion.type === 'choice' && (
+                    <input
+                      type="text"
+                      value={newPreseasonQuestion.optionsText}
+                      onChange={(e) =>
+                        setNewPreseasonQuestion({
+                          ...newPreseasonQuestion,
+                          optionsText: e.target.value,
+                        })
+                      }
+                      placeholder="Opciones separadas por coma (Ej: Sí, No)"
+                      className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                  )}
+                </div>
+
+                <button
+                  onClick={handleSavePreseasonTemplate}
+                  className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
+                >
+                  Guardar Plantilla Pretemporada
                 </button>
               </div>
             )}
