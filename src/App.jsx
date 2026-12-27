@@ -132,30 +132,46 @@ const DRIVERS_2027 = [
 ];
 
 const CALENDAR_2027 = [
-  { id: 'gp-01', round: 1, name: 'GP de Australia', circuit: 'Albert Park, Melbourne', date: '2027-03-07', hasSprint: false },
-  { id: 'gp-02', round: 2, name: 'GP de China', circuit: 'Shanghai International', date: '2027-03-14', hasSprint: true },
-  { id: 'gp-03', round: 3, name: 'GP de Japón', circuit: 'Suzuka', date: '2027-03-28', hasSprint: false },
-  { id: 'gp-04', round: 4, name: 'GP de Bahréin', circuit: 'Sakhir', date: '2027-04-11', hasSprint: false },
-  { id: 'gp-05', round: 5, name: 'GP de Arabia Saudita', circuit: 'Jeddah', date: '2027-04-18', hasSprint: false },
-  { id: 'gp-06', round: 6, name: 'GP de Miami', circuit: 'Miami Autodrome', date: '2027-05-02', hasSprint: true },
-  { id: 'gp-07', round: 7, name: 'GP de Canadá', circuit: 'Montreal', date: '2027-05-23', hasSprint: true },
-  { id: 'gp-08', round: 8, name: 'GP de Mónaco', circuit: 'Montecarlo', date: '2027-06-06', hasSprint: false },
-  { id: 'gp-09', round: 9, name: 'GP de España', circuit: 'Barcelona-Cataluña', date: '2027-06-20', hasSprint: false },
-  { id: 'gp-10', round: 10, name: 'GP de Austria', circuit: 'Red Bull Ring', date: '2027-07-04', hasSprint: false },
-  { id: 'gp-11', round: 11, name: 'GP de Gran Bretaña', circuit: 'Silverstone', date: '2027-07-18', hasSprint: true },
-  { id: 'gp-12', round: 12, name: 'GP de Bélgica', circuit: 'Spa-Francorchamps', date: '2027-08-01', hasSprint: false },
-  { id: 'gp-13', round: 13, name: 'GP de Hungría', circuit: 'Hungaroring', date: '2027-08-22', hasSprint: false },
-  { id: 'gp-14', round: 14, name: 'GP de Países Bajos', circuit: 'Zandvoort', date: '2027-08-29', hasSprint: true },
-  { id: 'gp-15', round: 15, name: 'GP de Italia', circuit: 'Monza', date: '2027-09-12', hasSprint: false },
-  { id: 'gp-16', round: 16, name: 'GP de Madrid', circuit: 'IFEMA Madrid', date: '2027-09-19', hasSprint: false },
-  { id: 'gp-17', round: 17, name: 'GP de Azerbaiyán', circuit: 'Bakú', date: '2027-10-03', hasSprint: false },
-  { id: 'gp-18', round: 18, name: 'GP de Singapur', circuit: 'Marina Bay', date: '2027-10-10', hasSprint: true },
-  { id: 'gp-19', round: 19, name: 'GP de Estados Unidos', circuit: 'Austin (COTA)', date: '2027-10-24', hasSprint: false },
-  { id: 'gp-20', round: 20, name: 'GP de México', circuit: 'Hermanos Rodríguez', date: '2027-10-31', hasSprint: false },
-  { id: 'gp-21', round: 21, name: 'GP de Brasil', circuit: 'Interlagos', date: '2027-11-14', hasSprint: false },
-  { id: 'gp-22', round: 22, name: 'GP de Las Vegas', circuit: 'Las Vegas Strip', date: '2027-11-20', hasSprint: false },
-  { id: 'gp-23', round: 23, name: 'GP de Qatar', circuit: 'Lusail', date: '2027-11-28', hasSprint: false },
-  { id: 'gp-24', round: 24, name: 'GP de Abu Dabi', circuit: 'Yas Marina', date: '2027-12-05', hasSprint: false },
+  {
+    id: 'gp-01',
+    round: 1,
+    name: 'GP de Bahréin',
+    circuit: 'Sakhir',
+    date: '2027-03-14',
+    weekendLabel: '12 al 14 de marzo',
+    flag: '🇧🇭',
+    hasSprint: true,
+    sessions: [
+      { name: 'Práctica 1', day: '12 de marzo', time: '8:30' },
+      { name: 'Sprint Qualy', day: '12 de marzo', time: '12:30' },
+      { name: 'Sprint', day: '13 de marzo', time: '9:00' },
+      { name: 'Qualy', day: '13 de marzo', time: '13:00' },
+      { name: 'Carrera', day: '14 de marzo', time: '12:00' },
+    ],
+  },
+  { id: 'gp-02', round: 2, name: 'GP de Australia', circuit: 'Albert Park, Melbourne', date: '2027-03-07', hasSprint: false, flag: '🇦🇺', sessions: [] },
+  { id: 'gp-03', round: 3, name: 'GP de China', circuit: 'Shanghai International', date: '2027-03-14', hasSprint: true, flag: '🇨🇳', sessions: [] },
+  { id: 'gp-04', round: 4, name: 'GP de Japón', circuit: 'Suzuka', date: '2027-03-28', hasSprint: false, flag: '🇯🇵', sessions: [] },
+  { id: 'gp-05', round: 5, name: 'GP de Arabia Saudita', circuit: 'Jeddah', date: '2027-04-18', hasSprint: false, flag: '🇸🇦', sessions: [] },
+  { id: 'gp-06', round: 6, name: 'GP de Miami', circuit: 'Miami Autodrome', date: '2027-05-02', hasSprint: true, flag: '🇺🇸', sessions: [] },
+  { id: 'gp-07', round: 7, name: 'GP de Canadá', circuit: 'Montreal', date: '2027-05-23', hasSprint: true, flag: '🇨🇦', sessions: [] },
+  { id: 'gp-08', round: 8, name: 'GP de Mónaco', circuit: 'Montecarlo', date: '2027-06-06', hasSprint: false, flag: '🇲🇨', sessions: [] },
+  { id: 'gp-09', round: 9, name: 'GP de España', circuit: 'Barcelona-Cataluña', date: '2027-06-20', hasSprint: false, flag: '🇪🇸', sessions: [] },
+  { id: 'gp-10', round: 10, name: 'GP de Austria', circuit: 'Red Bull Ring', date: '2027-07-04', hasSprint: false, flag: '🇦🇹', sessions: [] },
+  { id: 'gp-11', round: 11, name: 'GP de Gran Bretaña', circuit: 'Silverstone', date: '2027-07-18', hasSprint: true, flag: '🇬🇧', sessions: [] },
+  { id: 'gp-12', round: 12, name: 'GP de Bélgica', circuit: 'Spa-Francorchamps', date: '2027-08-01', hasSprint: false, flag: '🇧🇪', sessions: [] },
+  { id: 'gp-13', round: 13, name: 'GP de Hungría', circuit: 'Hungaroring', date: '2027-08-22', hasSprint: false, flag: '🇭🇺', sessions: [] },
+  { id: 'gp-14', round: 14, name: 'GP de Países Bajos', circuit: 'Zandvoort', date: '2027-08-29', hasSprint: true, flag: '🇳🇱', sessions: [] },
+  { id: 'gp-15', round: 15, name: 'GP de Italia', circuit: 'Monza', date: '2027-09-12', hasSprint: false, flag: '🇮🇹', sessions: [] },
+  { id: 'gp-16', round: 16, name: 'GP de Madrid', circuit: 'IFEMA Madrid', date: '2027-09-19', hasSprint: false, flag: '🇪🇸', sessions: [] },
+  { id: 'gp-17', round: 17, name: 'GP de Azerbaiyán', circuit: 'Bakú', date: '2027-10-03', hasSprint: false, flag: '🇦🇿', sessions: [] },
+  { id: 'gp-18', round: 18, name: 'GP de Singapur', circuit: 'Marina Bay', date: '2027-10-10', hasSprint: true, flag: '🇸🇬', sessions: [] },
+  { id: 'gp-19', round: 19, name: 'GP de Estados Unidos', circuit: 'Austin (COTA)', date: '2027-10-24', hasSprint: false, flag: '🇺🇸', sessions: [] },
+  { id: 'gp-20', round: 20, name: 'GP de México', circuit: 'Hermanos Rodríguez', date: '2027-10-31', hasSprint: false, flag: '🇲🇽', sessions: [] },
+  { id: 'gp-21', round: 21, name: 'GP de Brasil', circuit: 'Interlagos', date: '2027-11-14', hasSprint: false, flag: '🇧🇷', sessions: [] },
+  { id: 'gp-22', round: 22, name: 'GP de Las Vegas', circuit: 'Las Vegas Strip', date: '2027-11-20', hasSprint: false, flag: '🇺🇸', sessions: [] },
+  { id: 'gp-23', round: 23, name: 'GP de Qatar', circuit: 'Lusail', date: '2027-11-28', hasSprint: false, flag: '🇶🇦', sessions: [] },
+  { id: 'gp-24', round: 24, name: 'GP de Abu Dabi', circuit: 'Yas Marina', date: '2027-12-05', hasSprint: false, flag: '🇦🇪', sessions: [] },
 ];
 
 const DEFAULT_QUESTIONS = [
@@ -260,33 +276,15 @@ export default function App() {
   const [resultsDraft, setResultsDraft] = useState({});
   const [questionsDraft, setQuestionsDraft] = useState(DEFAULT_QUESTIONS);
   const [adminToast, setAdminToast] = useState('');
-  const [expandedCalendarRaceId, setExpandedCalendarRaceId] = useState('gp-04');
-
-  const isAdmin = useMemo(() => {
-    const mail = (user?.email || '').trim().toLowerCase();
-    return Boolean(mail && ADMIN_EMAILS.includes(mail));
-  }, [user]);
-
-  // Título de pestaña del navegador
-  useEffect(() => {
-    document.title = 'F1UM CABA';
-  }, []);
-
-  // Auth con persistencia local
-  useEffect(() => {
-    let unsubscribeAuth = () => {};
-
-    (async () => {
-      try {
-        await setPersistence(auth, browserLocalPersistence);
-      } catch (e) {
-        console.warn('Persistencia local no disponible:', e);
-      }
-
-      unsubscribeAuth = onAuthStateChanged(auth, (currentUser) => {
-        setUser(currentUser);
-        setLoading(false);
-      });
+  const [expandedCalendarRaceId, setExpandedCalendarRaceId] = useState('gp-01');
+  const [scheduleEditorRaceId, setScheduleEditorRaceId] = useState('gp-01');
+  const [scheduleDraft, setScheduleDraft] = useState({
+    date: '2027-03-14',
+    flag: '🇧🇭',
+    weekendLabel: '12 al 14 de marzo',
+    hasSprint: true,
+    sessions: [],
+  });
     })();
 
     return () => unsubscribeAuth();
@@ -443,21 +441,22 @@ export default function App() {
     );
   }, [editingRaceId, races]);
 
-  // Cálculo de puntos
-  const calculateRaceScore = (race, answers = {}, sprintAnswers = {}) => {
-    if (!race) return 0;
-    let total = 0;
-    const questions = race.questions || DEFAULT_QUESTIONS;
-    const results = race.results || {};
-
-    for (const q of questions) {
-      const userAns = answers[q.id];
-      const officialAns = results[q.id];
-      if (officialAns === undefined || officialAns === '' || userAns === undefined || userAns === '') {
-        continue;
-      }
-
-      if (q.type === 'approx') {
+  useEffect(() => {
+    const r = races.find((item) => item.id === scheduleEditorRaceId) || races[0];
+    if (!r) return;
+    const base = CALENDAR_2027.find((c) => c.id === r.id);
+    setScheduleDraft({
+      date: r.date || base?.date || '',
+      flag: r.flag || base?.flag || '🏁',
+      weekendLabel: r.weekendLabel || base?.weekendLabel || r.date || '',
+      hasSprint: Boolean(r.hasSprint ?? base?.hasSprint),
+      sessions: Array.isArray(r.sessions)
+        ? r.sessions
+        : Array.isArray(base?.sessions)
+        ? base.sessions
+        : [],
+    });
+  }, [scheduleEditorRaceId, races]);
         const diff = Math.abs(Number(userAns) - Number(officialAns));
         if (diff === 0) total += Number(q.points || 0);
         else if (diff === 1) total += Math.max(1, Math.round(Number(q.points || 0) * 0.6));
@@ -758,6 +757,26 @@ export default function App() {
     }
   };
 
+  const handleSaveRaceSchedule = async () => {
+    if (!isAdmin || !scheduleEditorRaceId) return;
+    try {
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'races', scheduleEditorRaceId),
+        {
+          date: scheduleDraft.date || '',
+          flag: scheduleDraft.flag || '🏁',
+          weekendLabel: scheduleDraft.weekendLabel || '',
+          hasSprint: Boolean(scheduleDraft.hasSprint),
+          sessions: scheduleDraft.sessions || [],
+        },
+        { merge: true }
+      );
+      notifyAdmin('Fecha, sesiones, horarios y formato Sprint guardados.');
+    } catch (err) {
+      console.error(err);
+      notifyAdmin('Error guardando sesiones del GP.');
+    }
+  };
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0b0b0d] text-white flex items-center justify-center">
@@ -1430,19 +1449,14 @@ export default function App() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {races.map((r) => {
               const isExpanded = expandedCalendarRaceId === r.id;
-              const isBahrain = r.id === 'gp-04' || /bahr[eé]in/i.test(r.name || '');
-              const flagEmoji = isBahrain ? '🇧🇭' : '🏁';
-              const weekendLabel = isBahrain ? '12 al 14 de marzo' : r.date;
+              const baseMeta = CALENDAR_2027.find((c) => c.id === r.id);
+              const flagEmoji = r.flag || baseMeta?.flag || '🏁';
+              const weekendLabel = r.weekendLabel || baseMeta?.weekendLabel || r.date;
+              const hasSprint = Boolean(r.hasSprint ?? baseMeta?.hasSprint);
               const sessions = Array.isArray(r.sessions)
                 ? r.sessions
-                : isBahrain
-                ? [
-                    { name: 'Práctica 1', day: '12 de marzo', time: '8:30' },
-                    { name: 'Sprint Qualy', day: '12 de marzo', time: '12:30' },
-                    { name: 'Sprint', day: '13 de marzo', time: '9:00' },
-                    { name: 'Qualy', day: '13 de marzo', time: '13:00' },
-                    { name: 'Carrera', day: '14 de marzo', time: '12:00' },
-                  ]
+                : Array.isArray(baseMeta?.sessions)
+                ? baseMeta.sessions
                 : [];
 
               return (
@@ -1499,18 +1513,18 @@ export default function App() {
                             </div>
                           ))
                         ) : (
-                          <p className="text-zinc-500">
-                            Todavía no cargaste las sesiones de este GP.
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-zinc-800">
-                    <span className="text-[11px] font-semibold text-zinc-300">
-                      {r.hasSprint ? 'Sprint Weekend' : 'Formato Clásico'}
-                    </span>
+                  <div className="flex items-center justify-between pt-2 border-t border-zinc-800 gap-2">
+                    <div className="flex items-center gap-2">
+                      {hasSprint ? (
+                        <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-400 text-zinc-950 uppercase tracking-wide">
+                          Sprint
+                        </span>
+                      ) : (
+                        <span className="text-[11px] font-semibold text-zinc-400">
+                          Formato Clásico
+                        </span>
+                      )}
+                    </div>
                     <button
                       onClick={() => {
                         setSelectedRaceId(r.id);
@@ -1647,46 +1661,152 @@ export default function App() {
                   </button>
                 </div>
 
-                <form onSubmit={handleCreateRace} className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-[#0b0b0d] p-4 rounded-xl border border-zinc-800">
-                  <input
-                    type="text"
-                    placeholder="Nombre GP"
-                    value={newRaceForm.name}
-                    onChange={(e) => setNewRaceForm({ ...newRaceForm, name: e.target.value })}
-                    className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Circuito"
-                    value={newRaceForm.circuit}
-                    onChange={(e) => setNewRaceForm({ ...newRaceForm, circuit: e.target.value })}
-                    className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  />
-                  <input
-                    type="date"
-                    value={newRaceForm.date}
-                    onChange={(e) => setNewRaceForm({ ...newRaceForm, date: e.target.value })}
-                    className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
-                  />
-                  <button
-                    type="submit"
-                    className="bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold rounded-lg px-3 py-2 flex items-center justify-center gap-1.5"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Agregar GP
-                  </button>
-                </form>
+                {/* EDITOR EXCLUSIVO ADMIN: SESIONES, HORARIOS Y SPRINT */}
+                <div className="bg-[#0b0b0d] border border-amber-500/40 rounded-xl p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-black uppercase text-amber-400">
+                        Sesiones y Horarios por GP (Solo Admin)
+                      </h3>
+                      <p className="text-xs text-zinc-400">
+                        Elegí un GP, editá bandera, rango de días, Sprint y todas sus sesiones.
+                      </p>
+                    </div>
+                    <select
+                      value={scheduleEditorRaceId}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                      <label className="block text-[11px] text-zinc-400 mb-1">Fecha oficial</label>
+                      <input
+                        type="date"
+                        value={scheduleDraft.date}
+                        onChange={(e) =>
+                          setScheduleDraft({ ...scheduleDraft, date: e.target.value })
+                        }
+                        className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-zinc-400 mb-1">Bandera</label>
+                      <input
+                        type="text"
+                        value={scheduleDraft.flag}
+                        onChange={(e) =>
+                          setScheduleDraft({ ...scheduleDraft, flag: e.target.value })
+                        }
+                        className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-zinc-400 mb-1">
+                        Rango del fin de semana
+                      </label>
+                      <input
+                        type="text"
+                        value={scheduleDraft.weekendLabel}
+                        onChange={(e) =>
+                          setScheduleDraft({ ...scheduleDraft, weekendLabel: e.target.value })
+                        }
+                        placeholder="Ej: 12 al 14 de marzo"
+                        className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                      />
+                    </div>
+                    <div className="flex items-end">
+                      <label className="flex items-center gap-2 text-xs font-bold text-amber-300 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2.5 w-full cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(scheduleDraft.hasSprint)}
+                          onChange={(e) =>
+                            setScheduleDraft({ ...scheduleDraft, hasSprint: e.target.checked })
+                          }
+                          className="accent-amber-400"
+                        />
+                        Formato Sprint (cartel amarillo)
+                      </label>
+                    </div>
+                  </div>
 
-                <div className="space-y-2">
-                  {races.map((r) => (
-                    <div
-                      key={r.id}
-                      className="flex flex-wrap items-center justify-between gap-2 bg-[#0b0b0d] border border-zinc-800 rounded-lg px-3.5 py-2.5 text-xs"
-                    >
-                      <div>
-                        <span className="font-bold text-white">R{r.round} • {r.name}</span>{' '}
-                        <span className="text-zinc-400">({r.date})</span>
+                  <div className="space-y-2">
+                    {(scheduleDraft.sessions || []).map((s, idx) => (
+                      <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <input
+                          type="text"
+                          value={s.name || ''}
+                          onChange={(e) => {
+                            const next = [...scheduleDraft.sessions];
+                            next[idx] = { ...next[idx], name: e.target.value };
+                            setScheduleDraft({ ...scheduleDraft, sessions: next });
+                          }}
+                          placeholder="Sesión (ej: Práctica 1)"
+                          className="sm:col-span-5 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                        />
+                        <input
+                          type="text"
+                          value={s.day || ''}
+                          onChange={(e) => {
+                            const next = [...scheduleDraft.sessions];
+                            next[idx] = { ...next[idx], day: e.target.value };
+                            setScheduleDraft({ ...scheduleDraft, sessions: next });
+                          }}
+                          placeholder="Día (ej: 12 de marzo)"
+                          className="sm:col-span-4 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                        />
+                        <div className="sm:col-span-3 flex gap-1.5">
+                          <input
+                            type="text"
+                            value={s.time || ''}
+                            onChange={(e) => {
+                              const next = [...scheduleDraft.sessions];
+                              next[idx] = { ...next[idx], time: e.target.value };
+                              setScheduleDraft({ ...scheduleDraft, sessions: next });
+                            }}
+                            placeholder="Hora (12:00)"
+                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const next = scheduleDraft.sessions.filter((_, i) => i !== idx);
+                              setScheduleDraft({ ...scheduleDraft, sessions: next });
+                            }}
+                            className="px-2.5 rounded-lg bg-zinc-800 hover:bg-red-900 text-zinc-200"
+                            title="Quitar sesión"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setScheduleDraft({
+                          ...scheduleDraft,
+                          sessions: [
+                            ...(scheduleDraft.sessions || []),
+                            { name: '', day: '', time: '' },
+                          ],
+                        })
+                      }
+                      className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white flex items-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Agregar sesión
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleSaveRaceSchedule}
+                      className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center gap-1.5"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      Guardar sesiones del GP
+                    </button>
+                  </div>
+                </div>
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => handleToggleLock(r)}
