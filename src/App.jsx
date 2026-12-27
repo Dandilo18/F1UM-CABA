@@ -47,14 +47,24 @@ import {
 } from 'lucide-react';
 
 // --- CONFIGURACIÓN E INICIALIZACIÓN DE FIREBASE ---
-const firebaseConfig =
-  typeof __firebase_config !== 'undefined'
-    ? JSON.parse(__firebase_config)
-    : {
-        apiKey: 'demo-key',
-        authDomain: 'demo.firebaseapp.com',
-        projectId: 'demo-project',
-      };
+const envFirebaseConfig = {
+  apiKey: import.meta.env?.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env?.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env?.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env?.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env?.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env?.VITE_FIREBASE_APP_ID,
+};
+
+const firebaseConfig = envFirebaseConfig.apiKey
+  ? envFirebaseConfig
+  : typeof __firebase_config !== 'undefined'
+  ? JSON.parse(__firebase_config)
+  : {
+      apiKey: 'demo-key',
+      authDomain: 'demo.firebaseapp.com',
+      projectId: 'demo-project',
+    };
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -612,22 +622,9 @@ export default function App() {
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3800);
-  };
-
-  const seedInitialData = async () => {
-    try {
-      for (const r of SEED_RACES) {
-        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'races', r.id), r);
-      }
-      for (const p of SEED_PREDICTIONS) {
-        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'predictions', p.id), p);
-      }
-    } catch (err) {
-      console.error('Error cargando datos semilla:', err);
-    }
-  };
-
+  // --- 1. INICIALIZAR AUTENTICACIÓN FIREBASE PRIMERO ---
   useEffect(() => {
+    let active = true;
     const initAuth = async () => {
       try {
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
@@ -637,17 +634,30 @@ export default function App() {
         }
       } catch (err) {
         console.error('Error al autenticar:', err);
+        if (active) setLoading(false);
       }
     };
     initAuth();
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      if (!active) return;
       setUser(currentUser);
+      if (!currentUser) {
+        setLoading(false);
+      }
     });
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
+  // --- 2. SUSCRIPCIONES A FIRESTORE ---
   useEffect(() => {
     if (!user) return;
+
+    const fallbackTimer = setTimeout(() => {
+      setLoading(false);
+    }, 4500);
 
     const racesRef = collection(db, 'artifacts', appId, 'public', 'data', 'races');
     const predsRef = collection(db, 'artifacts', appId, 'public', 'data', 'predictions');
@@ -656,6 +666,7 @@ export default function App() {
     const unsubRaces = onSnapshot(
       racesRef,
       (snapshot) => {
+        clearTimeout(fallbackTimer);
         const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
         list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
         setRaces(list);
@@ -667,6 +678,7 @@ export default function App() {
         }
       },
       (err) => {
+        clearTimeout(fallbackTimer);
         console.error('Error leyendo carreras:', err);
         setLoading(false);
       }
@@ -717,6 +729,7 @@ export default function App() {
     );
 
     return () => {
+      clearTimeout(fallbackTimer);
       unsubRaces();
       unsubPreds();
       unsubProfiles();
