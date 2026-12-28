@@ -284,7 +284,48 @@ const DEFAULT_QUESTIONS = [
 ];
 
 // Preguntas extra de Sprint (exclusivas de la Sprint)
-const DEFAULT_SPRINT_EXTRA_QUESTIONS = [];
+const DEFAULT_SPRINT_EXTRA_QUESTIONS = [
+  {
+    id: 'sprint_pole',
+    label: '¿Quién obtendrá la pole position de la Carrera Sprint?',
+    type: 'driver',
+    points: 1,
+    options: DRIVERS_2027,
+    isFixed: true,
+  },
+  {
+    id: 'sprint_winner',
+    label: '¿Quién ganara la Carrera Sprint?',
+    type: 'driver',
+    points: 1,
+    options: DRIVERS_2027,
+    isFixed: true,
+  },
+  {
+    id: 'sprint_p8',
+    label: '¿Quién será el ultimo en puntuar en la Carrera Sprint? (8° puesto)',
+    type: 'driver',
+    points: 1,
+    options: DRIVERS_2027,
+    isFixed: true,
+  },
+  {
+    id: 'sprint_pitstops',
+    label: '¿Cuántas paradas habrá en boxes? (No Stop and Go ni Abandonos) — Respondan con números',
+    type: 'approx_text',
+    points: 1,
+    options: [],
+    isFixed: true,
+  },
+  {
+    id: 'sprint_sc_vsc',
+    label: '¿Habrá SC/VSC en la Carrera Sprint?',
+    type: 'choice',
+    points: 1,
+    options: ['Sí', 'No'],
+    isFixed: true,
+  },
+];
 
 const getPreseasonQuestionOptions = (q) => {
   if (!q) return [];
