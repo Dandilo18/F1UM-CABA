@@ -550,12 +550,6 @@ export default function App() {
     isApprox: false,
     optionsText: '',
   });
-  const [sprintBonusDraft, setSprintBonusDraft] = useState({
-    label: '',
-    points: 1,
-    answerType: 'text',
-    optionsText: '',
-  });
   const [adminToast, setAdminToast] = useState('');
   const [expandedCalendarRaceId, setExpandedCalendarRaceId] = useState('');
   const [scheduleEditorRaceId, setScheduleEditorRaceId] = useState('');
@@ -3177,6 +3171,17 @@ export default function App() {
                     />
                     <select
                       value={bonusDraft.answerType || 'text'}
+                      onChange={(e) =>
+                        setBonusDraft({ ...bonusDraft, answerType: e.target.value })
+                      }
+                      className="sm:col-span-4 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    >
+                      <option value="text">Texto libre</option>
+                      <option value="drivers">Lista de pilotos</option>
+                      <option value="teams">Lista de equipos</option>
+                      <option value="numbers_1_22">Lista de números (1 al 22)</option>
+                    </select>
+                  </div>
                   <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center">
                     <input
                       type="text"
@@ -3396,6 +3401,23 @@ export default function App() {
                             />
                             <select
                               value={gpDraft.answerType || 'text'}
+                              onChange={(e) =>
+                                setSprintRaceBonusDrafts((prev) => ({
+                                  ...prev,
+                                  [activeSprintRace.id]: {
+                                    ...gpDraft,
+                                    answerType: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="sm:col-span-4 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                            >
+                              <option value="text">Texto libre</option>
+                              <option value="drivers">Lista de pilotos</option>
+                              <option value="teams">Lista de equipos</option>
+                              <option value="numbers_1_22">Lista de números (1 al 22)</option>
+                            </select>
+                          </div>
                           <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
                             <input
                               type="text"
@@ -3548,6 +3570,17 @@ export default function App() {
                     />
                     <select
                       value={sprintBonusDraft.answerType || 'text'}
+                      onChange={(e) =>
+                        setSprintBonusDraft({ ...sprintBonusDraft, answerType: e.target.value })
+                      }
+                      className="sm:col-span-4 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    >
+                      <option value="text">Texto libre</option>
+                      <option value="drivers">Lista de pilotos</option>
+                      <option value="teams">Lista de equipos</option>
+                      <option value="numbers_1_22">Lista de números (1 al 22)</option>
+                    </select>
+                  </div>
                   <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center">
                     <input
                       type="text"
