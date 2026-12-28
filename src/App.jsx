@@ -592,7 +592,7 @@ const sameAnswers = (a = {}, b = {}) =>
 // ============================================================================
 // Una sola rotación para el inicio de sesión y el resto de la página.
 // Cambia cada vez que se cierra sesión. Si el archivo no existe, se ve el rojo F1.
-const FONDOS = ['/fondo-login.png', ...[1, 2, 3, 4, 5, 6].map((n) => `/fondo-${n}.jpg`)];
+const FONDOS = ['/fondo-login.png', ...[1, 2, 3, 4, 5, 6, 7].map((n) => `/fondo-${n}.jpg`)];
 
 const readBackgroundIndex = () => {
   try {
