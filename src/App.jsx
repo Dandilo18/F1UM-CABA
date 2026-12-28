@@ -714,13 +714,10 @@ export default function App() {
     const mine = preseasonPicks.find((p) => p.userId === user.uid);
     const baseDraft = {};
     preseasonTemplate.forEach((q) => {
-      const opts = getPreseasonQuestionOptions(q);
       if (mine?.answers && mine.answers[q.id] !== undefined) {
         baseDraft[q.id] = mine.answers[q.id];
       } else if (mine && mine[q.id] !== undefined) {
         baseDraft[q.id] = mine[q.id];
-      } else if (opts.length) {
-        baseDraft[q.id] = opts[0];
       } else {
         baseDraft[q.id] = '';
       }
@@ -1837,6 +1834,7 @@ export default function App() {
                             }
                             className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
                           >
+                            <option value="">Seleccionar opción...</option>
                             {opts.map((opt) => (
                               <option key={opt} value={opt}>{opt}</option>
                             ))}
