@@ -474,6 +474,10 @@ export default function App() {
   // Pretemporada draft
   const [preseasonDraft, setPreseasonDraft] = useState({});
   const [preseasonSavedMsg, setPreseasonSavedMsg] = useState('');
+  const [missingRaceIds, setMissingRaceIds] = useState({});
+  const [missingSprintIds, setMissingSprintIds] = useState({});
+  const [missingPreseasonIds, setMissingPreseasonIds] = useState({});
+  const [submissionsRaceId, setSubmissionsRaceId] = useState('');
 
   // Perfil draft
   const [profileForm, setProfileForm] = useState({
@@ -707,6 +711,8 @@ export default function App() {
     );
     setPickDraft(existing?.answers || {});
     setSprintDraft(existing?.sprintAnswers || {});
+    setMissingRaceIds({});
+    setMissingSprintIds({});
   }, [selectedRace, picks, user]);
 
   useEffect(() => {
@@ -733,24 +739,12 @@ export default function App() {
   }, [editingRaceId, races]);
 
   useEffect(() => {
-    const r = races.find((item) => item.id === scheduleEditorRaceId) || races[0];
-    if (!r) return;
-    const hasSprint = Boolean(r.hasSprint);
-    const existingSessions = Array.isArray(r.sessions) ? r.sessions : [];
-    const fallbackStart = r.weekendStart || r.date || '2027-03-12';
-    const fallbackEnd = r.weekendEnd || r.date || fallbackStart;
-    setScheduleDraft({
-      name: r.name || '',
-      circuit: r.circuit || '',
-      date: r.date || fallbackEnd,
-      weekendStart: fallbackStart,
-      weekendEnd: fallbackEnd,
-      flag: normalizeCountryCode(r.flag) || r.flag || '🏁',
-      weekendLabel: r.weekendLabel || buildWeekendLabel(fallbackStart, fallbackEnd),
-      hasSprint,
-      sessions: applySessionTemplate(hasSprint, existingSessions),
-    });
-  }, [scheduleEditorRaceId, races]);
+    if (!races.length) {
+      setSubmissionsRaceId('');
+      return;
+    }
+    setSubmissionsRaceId((prev) => (races.some((r) => r.id === prev) ? prev : races[0].id));
+  }, [races]);
 
   const handleSelectScheduleRace = (raceId) => {
     setScheduleEditorRaceId(raceId);
@@ -884,8 +878,41 @@ export default function App() {
       return;
     }
 
+    const raceQuestions = mergeWithDefaultQuestions(selectedRace.questions, DEFAULT_QUESTIONS);
+    const missingRace = {};
+    raceQuestions.forEach((q) => {
+      const val = pickDraft?.[q.id];
+      if (val === undefined || val === null || String(val).trim() === '') {
+        missingRace[q.id] = true;
+      }
+    });
+
+    const missingSprint = {};
+    if (selectedRace.hasSprint) {
+      sprintOnlyQuestions.forEach((sq) => {
+        const val = sprintDraft?.[sq.id];
+        if (val === undefined || val === null || String(val).trim() === '') {
+          missingSprint[sq.id] = true;
+        }
+      });
+    }
+
+    if (Object.keys(missingRace).length > 0 || Object.keys(missingSprint).length > 0) {
+      setMissingRaceIds(missingRace);
+      setMissingSprintIds(missingSprint);
+      setSaveBanner('Te faltan preguntas obligatorias por responder (marcadas en rojo).');
+      return;
+    }
+
+    setMissingRaceIds({});
+    setMissingSprintIds({});
+
     try {
       const pickId = `${user.uid}_${selectedRace.id}`;
+      const existingPick = picks.find(
+        (p) => p.raceId === selectedRace.id && p.userId === user.uid
+      );
+      const now = Date.now();
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'picks', pickId),
         {
@@ -895,12 +922,13 @@ export default function App() {
           email: (user.email || '').toLowerCase(),
           answers: pickDraft,
           sprintAnswers: sprintDraft,
-          updatedAt: Date.now(),
-        },
-        { merge: true }
+          sentAt: now,
+          updatedAt: now,
+          submissionsCount: (Number(existingPick?.submissionsCount) || 0) + 1,
+        }
       );
-      setSaveBanner('¡Prode guardado en F1UM CABA!');
-      setTimeout(() => setSaveBanner(''), 3000);
+      setSaveBanner('¡Prode guardado en F1UM CABA! Se actualizó tu horario de envío.');
+      setTimeout(() => setSaveBanner(''), 3500);
     } catch (err) {
       console.error('Error guardando prode:', err);
       setSaveBanner('Error al guardar el prode.');
@@ -914,7 +942,26 @@ export default function App() {
       setPreseasonSavedMsg('La pretemporada está bloqueada o terminada.');
       return;
     }
+
+    const missingPre = {};
+    preseasonTemplate.forEach((q) => {
+      const val = preseasonDraft?.[q.id];
+      if (val === undefined || val === null || String(val).trim() === '') {
+        missingPre[q.id] = true;
+      }
+    });
+
+    if (Object.keys(missingPre).length > 0) {
+      setMissingPreseasonIds(missingPre);
+      setPreseasonSavedMsg('Te faltan preguntas obligatorias por responder (marcadas en rojo).');
+      return;
+    }
+
+    setMissingPreseasonIds({});
+
     try {
+      const existingPre = preseasonPicks.find((p) => p.userId === user.uid);
+      const now = Date.now();
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'preseason', user.uid),
         {
@@ -924,12 +971,13 @@ export default function App() {
           championDriver: preseasonDraft.championDriver || '',
           championTeam: preseasonDraft.championTeam || '',
           biggestSurprise: preseasonDraft.biggestSurprise || '',
-          updatedAt: Date.now(),
-        },
-        { merge: true }
+          sentAt: now,
+          updatedAt: now,
+          submissionsCount: (Number(existingPre?.submissionsCount) || 0) + 1,
+        }
       );
-      setPreseasonSavedMsg('Prode de pretemporada guardado.');
-      setTimeout(() => setPreseasonSavedMsg(''), 3000);
+      setPreseasonSavedMsg('Prode de pretemporada guardado (horario actualizado).');
+      setTimeout(() => setPreseasonSavedMsg(''), 3500);
     } catch (err) {
       console.error('Error guardando pretemporada:', err);
     }
@@ -1641,16 +1689,26 @@ export default function App() {
                   {mergeWithDefaultQuestions(selectedRace.questions, DEFAULT_QUESTIONS).map((q) => {
                     const isApprox = q.type === 'approx';
                     const isReadOnly = Boolean(selectedRace.locked || selectedRace.finished);
+                    const isMissing = Boolean(missingRaceIds[q.id]);
                     return (
                       <div
                         key={q.id}
                         className={`rounded-xl p-4 bg-[#0b0b0d] flex flex-col justify-between gap-3 h-full ${
-                          isApprox ? 'border-2 border-amber-400' : 'border border-zinc-800'
+                          isMissing
+                            ? 'border-2 border-red-500 bg-red-950/20'
+                            : isApprox
+                            ? 'border-2 border-amber-400'
+                            : 'border border-zinc-800'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2 min-h-[44px]">
                           <label className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5 leading-snug">
                             <span>{q.label}</span>
+                            {isMissing && (
+                              <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-black uppercase">
+                                Te faltó esta
+                              </span>
+                            )}
                             {isApprox && (
                               <span className="px-1.5 py-0.5 rounded bg-amber-400 text-zinc-950 text-[10px] font-black uppercase">
                                 Aproximación
@@ -1672,18 +1730,34 @@ export default function App() {
                             type="number"
                             min="0"
                             max="24"
+                            required
                             disabled={isReadOnly}
                             value={pickDraft[q.id] ?? ''}
-                            onChange={(e) => setPickDraft({ ...pickDraft, [q.id]: e.target.value })}
+                            onChange={(e) => {
+                              setPickDraft({ ...pickDraft, [q.id]: e.target.value });
+                              if (missingRaceIds[q.id]) {
+                                setMissingRaceIds((prev) => ({ ...prev, [q.id]: false }));
+                              }
+                            }}
                             placeholder="Ej: 3"
-                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
+                            className={`w-full bg-[#141418] border rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70 ${
+                              isMissing ? 'border-red-500' : 'border-zinc-700'
+                            }`}
                           />
                         ) : (
                           <select
+                            required
                             disabled={isReadOnly}
                             value={pickDraft[q.id] ?? ''}
-                            onChange={(e) => setPickDraft({ ...pickDraft, [q.id]: e.target.value })}
-                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
+                            onChange={(e) => {
+                              setPickDraft({ ...pickDraft, [q.id]: e.target.value });
+                              if (missingRaceIds[q.id]) {
+                                setMissingRaceIds((prev) => ({ ...prev, [q.id]: false }));
+                              }
+                            }}
+                            className={`w-full bg-[#141418] border rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70 ${
+                              isMissing ? 'border-red-500' : 'border-zinc-700'
+                            }`}
                           >
                             <option value="">Seleccionar...</option>
                             {(q.options || []).map((opt) => (
@@ -1710,16 +1784,26 @@ export default function App() {
                       {sprintOnlyQuestions.map((sq) => {
                         const isApprox = sq.type === 'approx' || sq.type === 'approx_text';
                         const isReadOnly = Boolean(selectedRace.locked || selectedRace.finished);
+                        const isMissing = Boolean(missingSprintIds[sq.id]);
                         return (
                           <div
                             key={sq.id}
                             className={`bg-[#0b0b0d] rounded-xl p-4 flex flex-col justify-between gap-3 h-full ${
-                              isApprox ? 'border-2 border-amber-400' : 'border border-sky-500/40'
+                              isMissing
+                                ? 'border-2 border-red-500 bg-red-950/20'
+                                : isApprox
+                                ? 'border-2 border-amber-400'
+                                : 'border border-sky-500/40'
                             }`}
                           >
                             <label className="flex items-start justify-between gap-2 min-h-[44px] text-xs font-semibold text-zinc-200 leading-snug">
                               <span className="flex flex-wrap items-center gap-1.5">
                                 <span>{sq.label}</span>
+                                {isMissing && (
+                                  <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-black uppercase">
+                                    Te faltó esta
+                                  </span>
+                                )}
                                 <span className="px-1.5 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
                                   Sprint
                                 </span>
@@ -1741,18 +1825,34 @@ export default function App() {
                             {sq.type === 'approx_text' || (isApprox && !(sq.options && sq.options.length)) ? (
                               <input
                                 type="text"
+                                required
                                 disabled={isReadOnly}
                                 value={sprintDraft[sq.id] ?? ''}
-                                onChange={(e) => setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value })}
+                                onChange={(e) => {
+                                  setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value });
+                                  if (missingSprintIds[sq.id]) {
+                                    setMissingSprintIds((prev) => ({ ...prev, [sq.id]: false }));
+                                  }
+                                }}
                                 placeholder="Escribí tu respuesta..."
-                                className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white disabled:opacity-70"
+                                className={`w-full bg-[#141418] border rounded-lg px-2.5 py-2 text-sm text-white disabled:opacity-70 ${
+                                  isMissing ? 'border-red-500' : 'border-zinc-700'
+                                }`}
                               />
                             ) : (
                               <select
+                                required
                                 disabled={isReadOnly}
                                 value={sprintDraft[sq.id] ?? ''}
-                                onChange={(e) => setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value })}
-                                className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-white disabled:opacity-70"
+                                onChange={(e) => {
+                                  setSprintDraft({ ...sprintDraft, [sq.id]: e.target.value });
+                                  if (missingSprintIds[sq.id]) {
+                                    setMissingSprintIds((prev) => ({ ...prev, [sq.id]: false }));
+                                  }
+                                }}
+                                className={`w-full bg-[#141418] border rounded-lg px-2.5 py-2 text-sm text-white disabled:opacity-70 ${
+                                  isMissing ? 'border-red-500' : 'border-zinc-700'
+                                }`}
                               >
                                 <option value="">Seleccionar...</option>
                                 {(sq.options && sq.options.length ? sq.options : DRIVERS_2027).map((opt) => (
@@ -1770,8 +1870,18 @@ export default function App() {
                 )}
 
                 {saveBanner && (
-                  <div className="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" />
+                  <div
+                    className={`text-xs font-semibold flex items-center gap-1.5 ${
+                      Object.keys(missingRaceIds).length > 0 || Object.keys(missingSprintIds).length > 0
+                        ? 'text-red-400'
+                        : 'text-emerald-400'
+                    }`}
+                  >
+                    {Object.keys(missingRaceIds).length > 0 || Object.keys(missingSprintIds).length > 0 ? (
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    )}
                     {saveBanner}
                   </div>
                 )}
@@ -1817,22 +1927,36 @@ export default function App() {
                 <form onSubmit={handleSavePreseason} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
                   {preseasonTemplate.map((q) => {
                     const opts = getPreseasonQuestionOptions(q);
+                    const isMissing = Boolean(missingPreseasonIds[q.id]);
                     return (
                       <div
                         key={q.id}
-                        className="bg-[#0b0b0d] border border-zinc-800 rounded-xl p-4 flex flex-col justify-between gap-3 h-full"
+                        className={`bg-[#0b0b0d] rounded-xl p-4 flex flex-col justify-between gap-3 h-full ${
+                          isMissing ? 'border-2 border-red-500 bg-red-950/20' : 'border border-zinc-800'
+                        }`}
                       >
-                        <label className="block text-xs font-bold text-white leading-snug min-h-[36px]">
-                          {q.label}
+                        <label className="flex items-start justify-between gap-2 text-xs font-bold text-white leading-snug min-h-[36px]">
+                          <span>{q.label}</span>
+                          {isMissing && (
+                            <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-black uppercase shrink-0">
+                              Te faltó esta
+                            </span>
+                          )}
                         </label>
                         {opts.length > 0 ? (
                           <select
+                            required
                             disabled={preseasonConfig.finished}
                             value={preseasonDraft[q.id] ?? ''}
-                            onChange={(e) =>
-                              setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value })
-                            }
-                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
+                            onChange={(e) => {
+                              setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value });
+                              if (missingPreseasonIds[q.id]) {
+                                setMissingPreseasonIds((prev) => ({ ...prev, [q.id]: false }));
+                              }
+                            }}
+                            className={`w-full bg-[#141418] border rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70 ${
+                              isMissing ? 'border-red-500' : 'border-zinc-700'
+                            }`}
                           >
                             <option value="">Seleccionar opción...</option>
                             {opts.map((opt) => (
@@ -1842,13 +1966,19 @@ export default function App() {
                         ) : (
                           <input
                             type="text"
+                            required
                             disabled={preseasonConfig.finished}
                             value={preseasonDraft[q.id] ?? ''}
-                            onChange={(e) =>
-                              setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value })
-                            }
+                            onChange={(e) => {
+                              setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value });
+                              if (missingPreseasonIds[q.id]) {
+                                setMissingPreseasonIds((prev) => ({ ...prev, [q.id]: false }));
+                              }
+                            }}
                             placeholder="Escribí tu respuesta..."
-                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
+                            className={`w-full bg-[#141418] border rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70 ${
+                              isMissing ? 'border-red-500' : 'border-zinc-700'
+                            }`}
                           />
                         )}
                       </div>
@@ -1868,7 +1998,15 @@ export default function App() {
                       </button>
                     )}
                     {preseasonSavedMsg && (
-                      <span className="text-xs text-emerald-400">{preseasonSavedMsg}</span>
+                      <span
+                        className={`text-xs ${
+                          Object.keys(missingPreseasonIds).length > 0
+                            ? 'text-red-400 font-semibold'
+                            : 'text-emerald-400'
+                        }`}
+                      >
+                        {preseasonSavedMsg}
+                      </span>
                     )}
                   </div>
                 </form>
@@ -2232,6 +2370,7 @@ export default function App() {
                   { id: 'score', label: 'Plantilla Carrera' },
                   { id: 'sprint', label: 'Plantilla Sprint' },
                   { id: 'preseason', label: 'Plantilla Pretemporada' },
+                  { id: 'submissions', label: 'Envíos' },
                   { id: 'users', label: 'Usuarios' },
                 ].map((sub) => (
                   <button
@@ -3013,80 +3152,80 @@ export default function App() {
                         {q.type === 'driver'
                           ? 'Pilotos'
                           : q.type === 'team'
-                          ? 'Equipos'
-                          : q.type === 'choice'
-                          ? 'Opciones'
-                          : 'Texto'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemovePreseasonQuestion(q.id)}
-                        className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
-                        title="Eliminar pregunta"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="bg-[#0b0b0d] border border-dashed border-amber-500/50 rounded-xl p-4 space-y-3">
-                  <h4 className="text-xs font-black uppercase text-amber-400">
-                    Agregar pregunta de pretemporada
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                    <input
-                      type="text"
-                      value={newPreseasonQuestion.label}
-                      onChange={(e) =>
-                        setNewPreseasonQuestion({ ...newPreseasonQuestion, label: e.target.value })
-                      }
-                      placeholder="Ej: ¿Quién será el rookie del año?"
-                      className="sm:col-span-6 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    />
-                    <select
-                      value={newPreseasonQuestion.type}
-                      onChange={(e) =>
-                        setNewPreseasonQuestion({ ...newPreseasonQuestion, type: e.target.value })
-                      }
-                      className="sm:col-span-3 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    >
-                      <option value="text">Texto libre</option>
-                      <option value="driver">Lista de Pilotos</option>
-                      <option value="team">Lista de Equipos</option>
-                      <option value="choice">Opciones personalizadas</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={handleAddPreseasonQuestion}
-                      className="sm:col-span-3 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center justify-center gap-1.5"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Agregar
-                    </button>
+            {adminSubTab === 'submissions' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0b0b0d] border border-zinc-800 rounded-xl p-4">
+                  <div>
+                    <h3 className="text-sm font-black uppercase text-amber-400">
+                      Registro de Envíos por Carrera
+                    </h3>
+                    <p className="text-xs text-zinc-400">
+                      Orden cronológico del primero al último. Si alguien edita su prode, se reemplaza por su nuevo horario.
+                    </p>
                   </div>
-                  {newPreseasonQuestion.type === 'choice' && (
-                    <input
-                      type="text"
-                      value={newPreseasonQuestion.optionsText}
-                      onChange={(e) =>
-                        setNewPreseasonQuestion({
-                          ...newPreseasonQuestion,
-                          optionsText: e.target.value,
-                        })
-                      }
-                      placeholder="Opciones separadas por coma (Ej: Sí, No)"
-                      className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    />
-                  )}
+                  <select
+                    value={submissionsRaceId}
+                    onChange={(e) => setSubmissionsRaceId(e.target.value)}
+                    className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white min-w-[240px]"
+                  >
+                    {races.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        R{Number(r.round) || 1} • {r.name} ({formatDateDDMMAA(r.date)})
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
-                <button
-                  onClick={handleSavePreseasonTemplate}
-                  className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
-                >
-                  Guardar Plantilla Pretemporada
-                </button>
+                <div className="overflow-x-auto bg-[#0b0b0d] border border-zinc-800 rounded-xl p-3">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-zinc-800 text-zinc-400 uppercase">
+                        <th className="py-2 pr-3">#</th>
+                        <th className="py-2 px-3">Jugador</th>
+                        <th className="py-2 px-3">Email</th>
+                        <th className="py-2 px-3">Envíos</th>
+                        <th className="py-2 pl-3 text-right">Día y hora</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {picks
+                        .filter((p) => p.raceId === submissionsRaceId)
+                        .map((p) => {
+                          const meta = usersMeta.find((u) => u.id === p.userId);
+                          const sentAt = Number(p.sentAt || p.updatedAt || 0);
+                          return {
+                            id: p.id,
+                            nickname:
+                              meta?.nickname ||
+                              p.email?.split('@')[0] ||
+                              `Jugador ${p.userId.slice(0, 5)}`,
+                            email: p.email || meta?.email || '-',
+                            submissionsCount: Number(p.submissionsCount) || 1,
+                            sentAt,
+                          };
+                        })
+                        .sort((a, b) => (a.sentAt || Infinity) - (b.sentAt || Infinity))
+                        .map((row, idx) => (
+                          <tr key={row.id} className="border-b border-zinc-800/60">
+                            <td className="py-2.5 pr-3 font-black text-amber-400">{idx + 1}</td>
+                            <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
+                            <td className="py-2.5 px-3 text-zinc-400">{row.email}</td>
+                            <td className="py-2.5 px-3 text-zinc-300">{row.submissionsCount}</td>
+                            <td className="py-2.5 pl-3 text-right font-semibold text-emerald-300">
+                              {formatTimestamp(row.sentAt)}
+                            </td>
+                          </tr>
+                        ))}
+                      {picks.filter((p) => p.raceId === submissionsRaceId).length === 0 && (
+                        <tr>
+                          <td colSpan={5} className="py-6 text-center text-zinc-500">
+                            Todavía no hay envíos para esta carrera.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 
