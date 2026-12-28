@@ -474,6 +474,114 @@ function F1BrandLogo() {
   );
 }
 
+// Sin opciones = se responde escribiendo
+const isFreeText = (q) => q.type === 'approx_text' || !(q.options && q.options.length);
+
+const isApproxQuestion = (q) =>
+  q.type === 'approx' || Boolean(q.isApprox) || (q.type === 'approx_text' && !q.isBonus);
+
+// Ignora mayúsculas, tildes y espacios de más al comparar respuestas
+const normalizeAnswer = (value) =>
+  String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
+function AnswersTable({ questions, picks, usersMeta }) {
+  const [questionId, setQuestionId] = useState('');
+  const question =
+    questions.find((q) => q.key === questionId) ||
+    questions.find((q) => isApproxQuestion(q) || isFreeText(q)) ||
+    questions[0];
+  if (!question) return null;
+
+  const rows = picks
+    .map((p) => {
+      const source = question.isSprint ? p.sprintAnswers : p.answers;
+      const meta = usersMeta.find((u) => u.id === p.userId);
+      return {
+        id: p.id,
+        nickname: meta?.nickname || p.email?.split('@')[0] || 'Jugador',
+        answer: String(source?.[question.id] ?? '').trim(),
+        sentAt: Number(p.sentAt || p.updatedAt || 0),
+      };
+    })
+    .sort((a, b) => {
+      if (!a.answer !== !b.answer) return a.answer ? -1 : 1;
+      const byAnswer = normalizeAnswer(a.answer).localeCompare(normalizeAnswer(b.answer), 'es', {
+        numeric: true,
+      });
+      return byAnswer || a.sentAt - b.sentAt;
+    });
+
+  return (
+    <div className="space-y-3">
+      <select
+        value={question.key}
+        onChange={(e) => setQuestionId(e.target.value)}
+        className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+      >
+        {questions.map((q) => (
+          <option key={q.key} value={q.key}>
+            {q.isSprint ? '[Sprint] ' : ''}
+            {q.label}
+          </option>
+        ))}
+      </select>
+
+      {rows.length === 0 ? (
+        <p className="text-xs text-zinc-500">Todavía no hay prodes cargados para este GP.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-zinc-700 text-zinc-400 uppercase">
+                <th className="py-2 pr-3">Jugador</th>
+                <th className="py-2 px-3">Respuesta</th>
+                <th className="py-2 px-3">Día</th>
+                <th className="py-2 pl-3">Hora</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, i) => {
+                const newGroup =
+                  i === 0 || normalizeAnswer(rows[i - 1].answer) !== normalizeAnswer(row.answer);
+                const date = row.sentAt ? new Date(row.sentAt) : null;
+                return (
+                  <tr
+                    key={row.id}
+                    className={newGroup ? 'border-t-2 border-zinc-600' : 'border-t border-zinc-800'}
+                  >
+                    <td className="py-2 pr-3 text-white">{row.nickname}</td>
+                    <td className="py-2 px-3 font-black text-amber-400">
+                      {row.answer || 'Sin respuesta'}
+                    </td>
+                    <td className="py-2 px-3 whitespace-nowrap">
+                      {date
+                        ? date.toLocaleDateString('es-AR', {
+                            weekday: 'short',
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: '2-digit',
+                          })
+                        : '-'}
+                    </td>
+                    <td className="py-2 pl-3 whitespace-nowrap">
+                      {date ? date.toLocaleTimeString('es-AR', { hour12: false }) : '-'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const calculateRaceScore = (race, answers = {}, sprintAnswers = {}, sprintTemplate = []) => {
   if (!race) return 0;
   let total = 0;
@@ -482,14 +590,14 @@ const calculateRaceScore = (race, answers = {}, sprintAnswers = {}, sprintTempla
   questions.forEach((q) => {
     const official = results[q.id];
     const picked = answers?.[q.id];
-    if (official !== undefined && official !== '' && picked === official) {
+    if (official !== undefined && official !== '' && normalizeAnswer(picked) === normalizeAnswer(official)) {
       total += Number(q.points) || 0;
     }
   });
   if (race.hasSprint && race.sprintResults) {
     buildSprintQuestions(sprintTemplate, race).forEach((sq) => {
       const official = race.sprintResults[sq.id];
-      if (official !== undefined && official !== '' && sprintAnswers?.[sq.id] === official) {
+      if (official !== undefined && official !== '' && normalizeAnswer(sprintAnswers?.[sq.id]) === normalizeAnswer(official)) {
         total += Number(sq.points) || 1;
       }
     });
@@ -2001,7 +2109,7 @@ function App() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
                   {mergeWithDefaultQuestions(selectedRace.questions, DEFAULT_QUESTIONS).map((q) => {
-                    const isApprox = q.type === 'approx' || Boolean(q.isApprox);
+                    const isApprox = isApproxQuestion(q);
                     const isReadOnly = Boolean(selectedRace.locked || selectedRace.finished);
                     const isMissing = Boolean(missingRaceIds[q.id]);
                     return (
@@ -2039,11 +2147,10 @@ function App() {
                           </span>
                         </div>
 
-                        {q.type === 'approx' && !(q.options && q.options.length) ? (
+                        {isFreeText(q) ? (
                           <input
-                            type="number"
+                            type={q.type === 'approx' ? 'number' : 'text'}
                             min="0"
-                            max="24"
                             required
                             disabled={isReadOnly}
                             value={pickDraft[q.id] ?? ''}
@@ -2053,7 +2160,7 @@ function App() {
                                 setMissingRaceIds((prev) => ({ ...prev, [q.id]: false }));
                               }
                             }}
-                            placeholder="Ej: 3"
+                            placeholder={q.type === 'approx' ? 'Ej: 3' : 'Escribí tu respuesta...'}
                             className={`w-full bg-[#141418] border rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70 ${
                               isMissing ? 'border-red-500' : 'border-zinc-700'
                             }`}
@@ -2096,7 +2203,7 @@ function App() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
                       {buildSprintQuestions(sprintOnlyQuestions, selectedRace).map((sq) => {
-                        const isApprox = sq.type === 'approx' || sq.type === 'approx_text';
+                        const isApprox = isApproxQuestion(sq);
                         const isReadOnly = Boolean(selectedRace.locked || selectedRace.finished);
                         const isMissing = Boolean(missingSprintIds[sq.id]);
                         return (
@@ -2136,7 +2243,7 @@ function App() {
                                 +{sq.points} pts
                               </span>
                             </label>
-                            {sq.type === 'approx_text' || (isApprox && !(sq.options && sq.options.length)) ? (
+                            {isFreeText(sq) ? (
                               <input
                                 type="text"
                                 required
@@ -3072,8 +3179,7 @@ function App() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {questionsDraft.map((q, idx) => {
-                    const isApproxQ =
-                      q.type === 'approx' || q.type === 'approx_text' || Boolean(q.isApprox);
+                    const isApproxQ = isApproxQuestion(q);
                     return (
                       <div
                         key={q.id}
@@ -3124,7 +3230,7 @@ function App() {
                           </div>
                         </div>
 
-                        {q.type === 'approx_text' || (q.type === 'approx' && !(q.options && q.options.length)) ? (
+                        {isFreeText(q) ? (
                           <input
                             type="text"
                             value={resultsDraft[q.id] ?? ''}
@@ -3449,17 +3555,9 @@ function App() {
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           {unifiedSprintQuestions.map((sq) => {
-                            const isApproxQ =
-                              sq.type === 'approx' ||
-                              sq.type === 'approx_text' ||
-                              Boolean(sq.isApprox);
+                            const isApproxQ = isApproxQuestion(sq);
                             const isGpBonus = sq.source === 'gp_bonus';
-                            const options =
-                              sq.options && sq.options.length
-                                ? sq.options
-                                : sq.type === 'team'
-                                ? TEAMS_2027
-                                : DRIVERS_2027;
+                            const options = sq.options || [];
 
                             return (
                               <div
@@ -3580,8 +3678,7 @@ function App() {
                                 </div>
 
                                 {activeSprintRace &&
-                                  (sq.type === 'approx_text' ||
-                                  (sq.type === 'approx' && !(sq.options && sq.options.length)) ? (
+                                  (isFreeText(sq) ? (
                                     <input
                                       type="text"
                                       value={sprintResultsDraft[sq.id] ?? ''}
@@ -3782,6 +3879,47 @@ function App() {
                         </button>
                       </div>
                     </>
+                  );
+                })()}
+              </div>
+            )}
+
+            {adminSubTab === 'submissions' && (
+              <div className="space-y-3">
+                <select
+                  value={submissionsRaceId}
+                  onChange={(e) => setSubmissionsRaceId(e.target.value)}
+                  className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                >
+                  {races.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      R{Number(r.round) || 1} • {r.name}
+                    </option>
+                  ))}
+                </select>
+                {(() => {
+                  const race = races.find((r) => r.id === submissionsRaceId);
+                  if (!race) return null;
+                  const questions = [
+                    ...mergeWithDefaultQuestions(race.questions, DEFAULT_QUESTIONS).map((q) => ({
+                      ...q,
+                      key: q.id,
+                    })),
+                    ...(race.hasSprint
+                      ? buildSprintQuestions(sprintOnlyQuestions, race).map((q) => ({
+                          ...q,
+                          key: `sprint:${q.id}`,
+                          isSprint: true,
+                        }))
+                      : []),
+                  ];
+                  return (
+                    <AnswersTable
+                      key={race.id}
+                      questions={questions}
+                      picks={picks.filter((p) => p.raceId === race.id)}
+                      usersMeta={usersMeta}
+                    />
                   );
                 })()}
               </div>
