@@ -578,7 +578,6 @@ export default function App() {
       : [];
     return [...base, ...gpBonus];
   }, [sprintExtraTemplate, selectedRace]);
-  }, []);
 
   useEffect(() => {
     let unsubscribeAuth = () => {};
