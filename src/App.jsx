@@ -576,9 +576,12 @@ export default function App() {
     [sprintExtraTemplate]
   );
 
-  useEffect(() => {
-    document.title = 'F1UM CABA';
-  }, []);
+  const selectedRaceSprintQuestions = useMemo(() => {
+    const gpBonus = Array.isArray(selectedRace?.sprintQuestions)
+      ? selectedRace.sprintQuestions
+      : [];
+    return [...sprintOnlyQuestions, ...gpBonus];
+  }, [sprintOnlyQuestions, selectedRace]);
 
   useEffect(() => {
     let unsubscribeAuth = () => {};
@@ -992,7 +995,7 @@ export default function App() {
 
     const missingSprint = {};
     if (selectedRace.hasSprint) {
-      sprintOnlyQuestions.forEach((sq) => {
+      selectedRaceSprintQuestions.forEach((sq) => {
         const val = sprintDraft?.[sq.id];
         if (val === undefined || val === null || String(val).trim() === '') {
           missingSprint[sq.id] = true;
@@ -1515,12 +1518,18 @@ export default function App() {
   const handleSaveSprintRaceResults = async () => {
     if (!isAdmin || !editingSprintRaceId) return;
     try {
+      const targetRace = races.find((r) => r.id === editingSprintRaceId);
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'races', editingSprintRaceId),
-        { sprintResults: sprintResultsDraft },
+        {
+          sprintResults: sprintResultsDraft,
+          sprintQuestions: Array.isArray(targetRace?.sprintQuestions)
+            ? targetRace.sprintQuestions
+            : [],
+        },
         { merge: true }
       );
-      notifyAdmin('Resultados de la Carrera Sprint guardados.');
+      notifyAdmin('Preguntas bonus y resultados de la Carrera Sprint guardados.');
     } catch (err) {
       console.error(err);
       notifyAdmin('Error guardando resultados de Sprint.');
@@ -2029,8 +2038,9 @@ export default function App() {
                       <span>Preguntas de la Carrera Sprint</span>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
-                      {sprintOnlyQuestions.map((sq) => {
-                        const isApprox = sq.type === 'approx' || sq.type === 'approx_text';
+                      {selectedRaceSprintQuestions.map((sq) => {
+                        const isApprox =
+                          sq.type === 'approx' || sq.type === 'approx_text' || Boolean(sq.isApprox);
                         const isReadOnly = Boolean(selectedRace.locked || selectedRace.finished);
                         const isMissing = Boolean(missingSprintIds[sq.id]);
                         return (
@@ -3288,80 +3298,162 @@ export default function App() {
                     return (
                       <div className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {allSprintQuestionsForRace.map((sq) => (
-                            <div
-                              key={sq.id}
-                              className="bg-[#141418] border border-zinc-800 rounded-lg p-3 space-y-2"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <span className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
-                                  <span>{sq.label}</span>
-                                  {gpBonusList.some((b) => b.id === sq.id) && (
-                                    <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase">
-                                      Bonus GP
-                                    </span>
-                                  )}
-                                </span>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="text-[11px] font-bold text-sky-300">
-                                    +{sq.points || 1} pts
-                                  </span>
-                                  {gpBonusList.some((b) => b.id === sq.id) && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleRemoveSprintRaceBonusQuestion(
-                                          activeSprintRace.id,
-                                          sq.id
-                                        )
-                                      }
-                                      className="p-1 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
-                                      title="Eliminar bonus de este GP"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
+                          {allSprintQuestionsForRace.map((sq) => {
+                            const isSprintApprox =
+                              sq.type === 'approx' ||
+                              sq.type === 'approx_text' ||
+                              Boolean(sq.isApprox);
+                            const sprintApproxRows = isSprintApprox
+                              ? picks
+                                  .filter((p) => p.raceId === activeSprintRace.id)
+                                  .map((p) => {
+                                    const meta = usersMeta.find((u) => u.id === p.userId);
+                                    const rawVal = p.sprintAnswers?.[sq.id] ?? '';
+                                    const normalizedNum = String(rawVal).replace(',', '.').trim();
+                                    const numVal = Number(normalizedNum);
+                                    return {
+                                      userId: p.userId,
+                                      nickname:
+                                        meta?.nickname ||
+                                        p.email?.split('@')[0] ||
+                                        `Jugador ${p.userId.slice(0, 5)}`,
+                                      rawVal: rawVal === '' ? '—' : String(rawVal),
+                                      numVal:
+                                        rawVal !== '' && !Number.isNaN(numVal)
+                                          ? numVal
+                                          : Number.POSITIVE_INFINITY,
+                                      sentAt: Number(
+                                        p.sentAt || p.updatedAt || p.createdAt || 0
+                                      ),
+                                    };
+                                  })
+                                  .sort((a, b) => {
+                                    if (a.numVal !== b.numVal) return a.numVal - b.numVal;
+                                    return (a.sentAt || Infinity) - (b.sentAt || Infinity);
+                                  })
+                              : [];
 
-                              {sq.type === 'approx_text' ||
-                              (sq.type === 'approx' && !(sq.options && sq.options.length)) ? (
-                                <input
-                                  type="text"
-                                  value={sprintResultsDraft[sq.id] ?? ''}
-                                  onChange={(e) =>
-                                    setSprintResultsDraft({
-                                      ...sprintResultsDraft,
-                                      [sq.id]: e.target.value,
-                                    })
-                                  }
-                                  placeholder="Resultado oficial Sprint"
-                                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                                />
-                              ) : (
-                                <select
-                                  value={sprintResultsDraft[sq.id] ?? ''}
-                                  onChange={(e) =>
-                                    setSprintResultsDraft({
-                                      ...sprintResultsDraft,
-                                      [sq.id]: e.target.value,
-                                    })
-                                  }
-                                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                                >
-                                  <option value="">Sin definir</option>
-                                  {(sq.options && sq.options.length
-                                    ? sq.options
-                                    : DRIVERS_2027
-                                  ).map((opt) => (
-                                    <option key={opt} value={opt}>
-                                      {opt}
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
-                            </div>
-                          ))}
+                            return (
+                              <div
+                                key={sq.id}
+                                className={`bg-[#141418] rounded-lg p-3 space-y-2 ${
+                                  isSprintApprox
+                                    ? 'border-2 border-amber-400'
+                                    : 'border border-zinc-800'
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <span className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
+                                    <span>{sq.label}</span>
+                                    {isSprintApprox && (
+                                      <span className="px-1.5 py-0.5 rounded bg-amber-400 text-zinc-950 text-[10px] font-black uppercase">
+                                        Aproximación
+                                      </span>
+                                    )}
+                                    {gpBonusList.some((b) => b.id === sq.id) && (
+                                      <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase">
+                                        Bonus GP
+                                      </span>
+                                    )}
+                                  </span>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span className="text-[11px] font-bold text-sky-300">
+                                      +{sq.points || 1} pts
+                                    </span>
+                                    {gpBonusList.some((b) => b.id === sq.id) && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleRemoveSprintRaceBonusQuestion(
+                                            activeSprintRace.id,
+                                            sq.id
+                                          )
+                                        }
+                                        className="p-1 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
+                                        title="Eliminar bonus de este GP"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {sq.type === 'approx_text' ||
+                                (sq.type === 'approx' && !(sq.options && sq.options.length)) ? (
+                                  <input
+                                    type="text"
+                                    value={sprintResultsDraft[sq.id] ?? ''}
+                                    onChange={(e) =>
+                                      setSprintResultsDraft({
+                                        ...sprintResultsDraft,
+                                        [sq.id]: e.target.value,
+                                      })
+                                    }
+                                    placeholder="Resultado oficial Sprint"
+                                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                                  />
+                                ) : (
+                                  <select
+                                    value={sprintResultsDraft[sq.id] ?? ''}
+                                    onChange={(e) =>
+                                      setSprintResultsDraft({
+                                        ...sprintResultsDraft,
+                                        [sq.id]: e.target.value,
+                                      })
+                                    }
+                                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                                  >
+                                    <option value="">Sin definir</option>
+                                    {(sq.options && sq.options.length
+                                      ? sq.options
+                                      : DRIVERS_2027
+                                    ).map((opt) => (
+                                      <option key={opt} value={opt}>
+                                        {opt}
+                                      </option>
+                                    ))}
+                                  </select>
+                                )}
+
+                                {isSprintApprox && (
+                                  <div className="mt-2 pt-2 border-t border-zinc-800 space-y-1.5">
+                                    <p className="text-[10px] font-black uppercase text-amber-300">
+                                      Respuestas ordenadas (número • hora de envío)
+                                    </p>
+                                    {sprintApproxRows.length === 0 ? (
+                                      <p className="text-[11px] text-zinc-500">
+                                        Todavía no hay prodes cargados para este GP.
+                                      </p>
+                                    ) : (
+                                      <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                                        {sprintApproxRows.map((row, rIdx) => (
+                                          <div
+                                            key={`${sq.id}-${row.userId}`}
+                                            className="flex items-center justify-between gap-2 text-[11px] bg-[#0b0b0d] border border-zinc-800 rounded px-2 py-1"
+                                          >
+                                            <span className="text-zinc-200 truncate">
+                                              <strong className="text-amber-400 mr-1.5">
+                                                {row.rawVal}
+                                              </strong>
+                                              {row.nickname}
+                                              {rIdx < 5 && row.rawVal !== '—' ? (
+                                                <span className="ml-1.5 text-[9px] text-zinc-400">
+                                                  #{rIdx + 1}
+                                                </span>
+                                              ) : null}
+                                            </span>
+                                            <span className="text-[10px] text-zinc-400 whitespace-nowrap shrink-0">
+                                              {formatTimestamp(row.sentAt)}
+                                            </span>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
 
                         <div className="bg-[#141418] border border-dashed border-sky-400/60 rounded-xl p-3.5 space-y-2.5">
@@ -3489,7 +3581,7 @@ export default function App() {
                     <div
                       key={sq.id}
                       className={`flex flex-wrap items-center gap-3 bg-[#0b0b0d] rounded-lg p-3 ${
-                        sq.type === 'approx' || sq.type === 'approx_text'
+                        sq.type === 'approx' || sq.type === 'approx_text' || sq.isApprox
                           ? 'border-2 border-amber-400'
                           : 'border border-sky-500/30'
                       }`}
@@ -3507,7 +3599,7 @@ export default function App() {
                       <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-sky-400/20 text-sky-300 border border-sky-500/40">
                         {sq.type === 'approx_text'
                           ? 'Aprox. texto libre'
-                          : sq.type === 'approx'
+                          : sq.type === 'approx' || sq.isApprox
                           ? 'Aproximación'
                           : sq.type === 'choice'
                           ? (sq.options || []).join(' / ') || 'Opción'
@@ -3535,86 +3627,6 @@ export default function App() {
                       )}
                     </div>
                   ))}
-                </div>
-
-                <div className="bg-[#0b0b0d] border border-dashed border-sky-400/60 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
-                      Sprint Bonus
-                    </span>
-                    <h4 className="text-xs font-black uppercase text-sky-300">
-                      Agregar pregunta extra (Bonus) de la Sprint
-                    </h4>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                    <input
-                      type="text"
-                      value={sprintBonusDraft.label}
-                      onChange={(e) =>
-                        setSprintBonusDraft({ ...sprintBonusDraft, label: e.target.value })
-                      }
-                      placeholder="Ej: ¿Quién hará la vuelta rápida en la Sprint?"
-                      className="sm:col-span-6 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    />
-                    <input
-                      type="number"
-                      min="1"
-                      value={sprintBonusDraft.points}
-                      onChange={(e) =>
-                        setSprintBonusDraft({
-                          ...sprintBonusDraft,
-                          points: Number(e.target.value),
-                        })
-                      }
-                      placeholder="Pts"
-                      className="sm:col-span-2 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    />
-                    <select
-                      value={sprintBonusDraft.answerType || 'text'}
-                      onChange={(e) =>
-                        setSprintBonusDraft({ ...sprintBonusDraft, answerType: e.target.value })
-                      }
-                      className="sm:col-span-4 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs font-bold text-sky-300"
-                    >
-                      <option value="drivers">Lista de pilotos</option>
-                      <option value="teams">Lista de equipos</option>
-                      <option value="numbers_1_22">Lista de números (1 al 22)</option>
-                      <option value="text">Texto libre</option>
-                    </select>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2.5">
-                    <input
-                      type="text"
-                      value={sprintBonusDraft.optionsText}
-                      onChange={(e) =>
-                        setSprintBonusDraft({ ...sprintBonusDraft, optionsText: e.target.value })
-                      }
-                      placeholder="Opciones opcionales separadas por coma (vacío = texto libre)"
-                      className="flex-1 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    />
-                    <label className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#141418] border border-amber-400/60 text-xs font-bold text-amber-300 cursor-pointer whitespace-nowrap">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(sprintBonusDraft.isApprox)}
-                        onChange={(e) =>
-                          setSprintBonusDraft({
-                            ...sprintBonusDraft,
-                            isApprox: e.target.checked,
-                          })
-                        }
-                        className="accent-amber-400"
-                      />
-                      Aproximación
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handleAddSprintBonusQuestion}
-                      className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-black flex items-center justify-center gap-1.5"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Agregar Bonus Sprint
-                    </button>
-                  </div>
                 </div>
 
                 <button
@@ -3971,7 +3983,12 @@ export default function App() {
                                     Respuestas Sprint
                                   </div>
                                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                    {sprintOnlyQuestions.map((sq) => {
+                                    {[
+                                      ...sprintOnlyQuestions,
+                                      ...(Array.isArray(activeRace?.sprintQuestions)
+                                        ? activeRace.sprintQuestions
+                                        : []),
+                                    ].map((sq) => {
                                       const ans =
                                         selectedRow.raw?.sprintAnswers?.[sq.id] ?? '—';
                                       return (
