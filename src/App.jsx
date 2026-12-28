@@ -831,6 +831,45 @@ export default function App() {
     setAuthBusy(true);
     try {
       const cleanEmail = emailInput.trim().toLowerCase();
+      if (authMode === 'login') {
+        await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
+      } else {
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, passwordInput);
+        const uid = cred.user.uid;
+        const nickname =
+          (registerProfile.nickname || '').trim() || cleanEmail.split('@')[0] || 'Jugador';
+        await setDoc(
+          doc(db, 'artifacts', appId, 'public', 'data', 'users', uid),
+          {
+            uid,
+            email: cleanEmail,
+            nickname,
+            favoriteTeam: registerProfile.favoriteTeam || TEAMS_2027[0],
+            favoriteDriver: registerProfile.favoriteDriver || DRIVERS_2027[0],
+            role: ADMIN_EMAILS.includes(cleanEmail) ? 'admin' : 'user',
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+          },
+          { merge: true }
+        );
+      }
+    } catch (err) {
+      console.error('Error de autenticación:', err);
+      const code = err?.code || '';
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        setAuthError('Correo o contraseña incorrectos.');
+      } else if (code === 'auth/email-already-in-use') {
+        setAuthError('Ese correo ya está registrado.');
+      } else if (code === 'auth/weak-password') {
+        setAuthError('La contraseña debe tener al menos 6 caracteres.');
+      } else {
+        setAuthError('No se pudo completar la autenticación.');
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   const handleDeletePickSubmission = async (target) => {
     if (!target) return;
     try {
