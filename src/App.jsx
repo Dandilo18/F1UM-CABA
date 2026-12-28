@@ -284,7 +284,8 @@ const DEFAULT_QUESTIONS = [
 ];
 
 // Preguntas extra de Sprint (exclusivas de la Sprint)
-const DEFAULT_SPRINT_EXTRA_QUESTIONS = [
+const DEFAULT_SPRINT_EXTRA_QUESTIONS = [];
+
 const getPreseasonQuestionOptions = (q) => {
   if (!q) return [];
   if (q.type === 'driver') return DRIVERS_2027;
