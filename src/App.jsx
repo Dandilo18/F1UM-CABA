@@ -531,7 +531,10 @@ export default function App() {
 
   // Admin: edición de preguntas, puntos y sesiones
   const [editingRaceId, setEditingRaceId] = useState('');
+  const [editingSprintRaceId, setEditingSprintRaceId] = useState('');
   const [resultsDraft, setResultsDraft] = useState({});
+  const [sprintResultsDraft, setSprintResultsDraft] = useState({});
+  const [sprintRaceBonusDrafts, setSprintRaceBonusDrafts] = useState({});
   const [questionsDraft, setQuestionsDraft] = useState(DEFAULT_QUESTIONS);
   const [bonusDraft, setBonusDraft] = useState({
     label: '',
@@ -779,6 +782,19 @@ export default function App() {
     setResultsDraft(r.results || {});
     setQuestionsDraft(mergeWithDefaultQuestions(r.questions, DEFAULT_QUESTIONS));
   }, [editingRaceId, races]);
+
+  useEffect(() => {
+    const sprintRaces = races.filter((r) => Boolean(r.hasSprint));
+    if (!sprintRaces.length) {
+      setEditingSprintRaceId('');
+      setSprintResultsDraft({});
+      return;
+    }
+    const target =
+      sprintRaces.find((r) => r.id === editingSprintRaceId) || sprintRaces[0];
+    setEditingSprintRaceId(target.id);
+    setSprintResultsDraft(target.sprintResults || {});
+  }, [races, editingSprintRaceId]);
 
   useEffect(() => {
     if (!races.length) {
@@ -1362,6 +1378,91 @@ export default function App() {
 
   const handleRemoveSprintBonusQuestion = (qId) => {
     setSprintExtraTemplate((prev) => prev.filter((q) => q.id !== qId));
+  };
+
+  const handleAddSprintRaceBonusQuestion = (raceId) => {
+    if (!raceId) return;
+    const draft = sprintRaceBonusDrafts[raceId] || {
+      label: '',
+      points: 1,
+      isApprox: false,
+      optionsText: '',
+    };
+    const cleanLabel = (draft.label || '').trim();
+    if (!cleanLabel) {
+      notifyAdmin('Escribí el texto de la pregunta bonus para ese GP Sprint.');
+      return;
+    }
+    const options = (draft.optionsText || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const newQ = {
+      id: `sprint_gp_bonus_${raceId}_${Date.now()}`,
+      label: cleanLabel,
+      type: draft.isApprox
+        ? options.length
+          ? 'approx'
+          : 'approx_text'
+        : options.length
+        ? 'choice'
+        : 'approx_text',
+      points: Number(draft.points) || 1,
+      options,
+      isBonus: true,
+    };
+
+    const targetRace = races.find((r) => r.id === raceId);
+    const nextQuestions = [...(targetRace?.sprintQuestions || []), newQ];
+
+    setDoc(
+      doc(db, 'artifacts', appId, 'public', 'data', 'races', raceId),
+      { sprintQuestions: nextQuestions },
+      { merge: true }
+    )
+      .then(() => {
+        setSprintRaceBonusDrafts((prev) => ({
+          ...prev,
+          [raceId]: { label: '', points: 1, isApprox: false, optionsText: '' },
+        }));
+        notifyAdmin('Bonus agregado al GP Sprint seleccionado.');
+      })
+      .catch((err) => {
+        console.error(err);
+        notifyAdmin('Error agregando bonus al GP Sprint.');
+      });
+  };
+
+  const handleRemoveSprintRaceBonusQuestion = async (raceId, qId) => {
+    if (!isAdmin || !raceId) return;
+    const targetRace = races.find((r) => r.id === raceId);
+    const nextQuestions = (targetRace?.sprintQuestions || []).filter((q) => q.id !== qId);
+    try {
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'races', raceId),
+        { sprintQuestions: nextQuestions },
+        { merge: true }
+      );
+      notifyAdmin('Bonus eliminado de ese GP Sprint.');
+    } catch (err) {
+      console.error(err);
+      notifyAdmin('Error eliminando bonus del GP Sprint.');
+    }
+  };
+
+  const handleSaveSprintRaceResults = async () => {
+    if (!isAdmin || !editingSprintRaceId) return;
+    try {
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', 'races', editingSprintRaceId),
+        { sprintResults: sprintResultsDraft },
+        { merge: true }
+      );
+      notifyAdmin('Resultados de la Carrera Sprint guardados.');
+    } catch (err) {
+      console.error(err);
+      notifyAdmin('Error guardando resultados de Sprint.');
+    }
   };
 
   const handleSaveSprintTemplate = async () => {
@@ -3046,25 +3147,235 @@ export default function App() {
 
             {adminSubTab === 'sprint' && (
               <div className="space-y-4">
-                <div className="bg-[#0b0b0d] border border-sky-500/40 rounded-xl p-3.5 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
-                      Sprint
-                    </span>
-                    <p className="text-xs font-black uppercase text-sky-300">
-                      Carreras con formato Sprint (10 fechas)
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {SPRINT_TEMPLATE_GPS.map((gpName, idx) => (
-                      <span
-                        key={gpName}
-                        className="px-2.5 py-1 rounded-lg bg-[#141418] border border-sky-500/30 text-[11px] font-semibold text-zinc-200"
-                      >
-                        {idx + 1}. {gpName}
+                <div className="bg-[#0b0b0d] border border-sky-500/40 rounded-xl p-4 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
+                        Sprint
                       </span>
-                    ))}
+                      <div>
+                        <h3 className="text-xs font-black uppercase text-sky-300">
+                          GP específico de Sprint (Bonus y Resultados)
+                        </h3>
+                        <p className="text-[11px] text-zinc-400">
+                          Elegí un GP con formato Sprint para cargarle preguntas bonus propias o resultados oficiales.
+                        </p>
+                      </div>
+                    </div>
+
+                    <select
+                      value={editingSprintRaceId}
+                      onChange={(e) => setEditingSprintRaceId(e.target.value)}
+                      className="bg-[#141418] border border-sky-500/50 rounded-lg px-3 py-2 text-sm text-white min-w-[230px]"
+                    >
+                      {races.filter((r) => Boolean(r.hasSprint)).length === 0 ? (
+                        <option value="">No hay GPs con Sprint activado</option>
+                      ) : (
+                        races
+                          .filter((r) => Boolean(r.hasSprint))
+                          .map((r) => (
+                            <option key={r.id} value={r.id}>
+                              R{Number(r.round) || 1} • {r.name}
+                            </option>
+                          ))
+                      )}
+                    </select>
                   </div>
+
+                  {(() => {
+                    const activeSprintRace = races.find((r) => r.id === editingSprintRaceId);
+                    if (!activeSprintRace) {
+                      return (
+                        <p className="text-xs text-zinc-500">
+                          Marcá algún GP como &quot;Formato Sprint&quot; en Carreras y Sesiones para editarlo acá.
+                        </p>
+                      );
+                    }
+
+                    const gpBonusList = Array.isArray(activeSprintRace.sprintQuestions)
+                      ? activeSprintRace.sprintQuestions
+                      : [];
+                    const gpDraft = sprintRaceBonusDrafts[activeSprintRace.id] || {
+                      label: '',
+                      points: 1,
+                      isApprox: false,
+                      optionsText: '',
+                    };
+                    const allSprintQuestionsForRace = [
+                      ...sprintOnlyQuestions,
+                      ...gpBonusList,
+                    ];
+
+                    return (
+                      <div className="space-y-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {allSprintQuestionsForRace.map((sq) => (
+                            <div
+                              key={sq.id}
+                              className="bg-[#141418] border border-zinc-800 rounded-lg p-3 space-y-2"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
+                                  <span>{sq.label}</span>
+                                  {gpBonusList.some((b) => b.id === sq.id) && (
+                                    <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase">
+                                      Bonus GP
+                                    </span>
+                                  )}
+                                </span>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="text-[11px] font-bold text-sky-300">
+                                    +{sq.points || 1} pts
+                                  </span>
+                                  {gpBonusList.some((b) => b.id === sq.id) && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleRemoveSprintRaceBonusQuestion(
+                                          activeSprintRace.id,
+                                          sq.id
+                                        )
+                                      }
+                                      className="p-1 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
+                                      title="Eliminar bonus de este GP"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {sq.type === 'approx_text' ||
+                              (sq.type === 'approx' && !(sq.options && sq.options.length)) ? (
+                                <input
+                                  type="text"
+                                  value={sprintResultsDraft[sq.id] ?? ''}
+                                  onChange={(e) =>
+                                    setSprintResultsDraft({
+                                      ...sprintResultsDraft,
+                                      [sq.id]: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Resultado oficial Sprint"
+                                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                                />
+                              ) : (
+                                <select
+                                  value={sprintResultsDraft[sq.id] ?? ''}
+                                  onChange={(e) =>
+                                    setSprintResultsDraft({
+                                      ...sprintResultsDraft,
+                                      [sq.id]: e.target.value,
+                                    })
+                                  }
+                                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                                >
+                                  <option value="">Sin definir</option>
+                                  {(sq.options && sq.options.length
+                                    ? sq.options
+                                    : DRIVERS_2027
+                                  ).map((opt) => (
+                                    <option key={opt} value={opt}>
+                                      {opt}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="bg-[#141418] border border-dashed border-sky-400/60 rounded-xl p-3.5 space-y-2.5">
+                          <h4 className="text-xs font-black uppercase text-sky-300">
+                            Agregar pregunta bonus solo para {activeSprintRace.name}
+                          </h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                            <input
+                              type="text"
+                              value={gpDraft.label}
+                              onChange={(e) =>
+                                setSprintRaceBonusDrafts((prev) => ({
+                                  ...prev,
+                                  [activeSprintRace.id]: {
+                                    ...gpDraft,
+                                    label: e.target.value,
+                                  },
+                                }))
+                              }
+                              placeholder="Ej: ¿Quién hará la vuelta rápida en esta Sprint?"
+                              className="sm:col-span-6 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                            />
+                            <input
+                              type="number"
+                              min="1"
+                              value={gpDraft.points}
+                              onChange={(e) =>
+                                setSprintRaceBonusDrafts((prev) => ({
+                                  ...prev,
+                                  [activeSprintRace.id]: {
+                                    ...gpDraft,
+                                    points: Number(e.target.value),
+                                  },
+                                }))
+                              }
+                              placeholder="Pts"
+                              className="sm:col-span-2 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                            />
+                            <label className="sm:col-span-4 flex items-center gap-2 text-xs font-bold text-amber-300 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(gpDraft.isApprox)}
+                                onChange={(e) =>
+                                  setSprintRaceBonusDrafts((prev) => ({
+                                    ...prev,
+                                    [activeSprintRace.id]: {
+                                      ...gpDraft,
+                                      isApprox: e.target.checked,
+                                    },
+                                  }))
+                                }
+                                className="accent-amber-400"
+                              />
+                              ¿Es de aproximación?
+                            </label>
+                          </div>
+                          <div className="flex flex-col sm:flex-row gap-2">
+                            <input
+                              type="text"
+                              value={gpDraft.optionsText}
+                              onChange={(e) =>
+                                setSprintRaceBonusDrafts((prev) => ({
+                                  ...prev,
+                                  [activeSprintRace.id]: {
+                                    ...gpDraft,
+                                    optionsText: e.target.value,
+                                  },
+                                }))
+                              }
+                              placeholder="Opciones separadas por coma (vacío = texto libre)"
+                              className="flex-1 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleAddSprintRaceBonusQuestion(activeSprintRace.id)}
+                              className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-black flex items-center justify-center gap-1.5"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              Agregar Bonus GP
+                            </button>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handleSaveSprintRaceResults}
+                          className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-black"
+                        >
+                          Guardar Resultados Sprint de {activeSprintRace.name}
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="space-y-3 pt-2 border-t border-zinc-800">
