@@ -592,22 +592,36 @@ const sameAnswers = (a = {}, b = {}) =>
 // ============================================================================
 // Una sola rotación para el inicio de sesión y el resto de la página.
 // Cambia cada vez que se cierra sesión. Si el archivo no existe, se ve el rojo F1.
-const FONDOS = [1, 2, 3, 4, 5, 6, 7].map((n) => `/fondo-${n}.jpg`);
+const FONDOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) => `/fondo-${n}.jpg`);
 
-const readBackgroundIndex = () => {
+// Cualquier foto al azar, menos la actual
+const randomIndexExcept = (current) => {
+  const step = 1 + Math.floor(Math.random() * (FONDOS.length - 1));
+  return (current + step) % FONDOS.length;
+};
+
+const saveBackgroundIndex = (index) => {
   try {
-    return Number(localStorage.getItem('f1um-fondo')) || 0;
+    localStorage.setItem('f1um-fondo', String(index));
   } catch {
-    return 0;
+    // sin almacenamiento, no se recuerda el fondo
   }
 };
 
-const nextBackground = () => {
+const readBackgroundIndex = () => {
   try {
-    localStorage.setItem('f1um-fondo', String(readBackgroundIndex() + 1));
+    const saved = localStorage.getItem('f1um-fondo');
+    if (saved !== null) return Number(saved) || 0;
   } catch {
-    // sin almacenamiento, queda el mismo fondo
+    return 0;
   }
+  const first = Math.floor(Math.random() * FONDOS.length);
+  saveBackgroundIndex(first);
+  return first;
+};
+
+const nextBackground = () => {
+  saveBackgroundIndex(randomIndexExcept(readBackgroundIndex() % FONDOS.length));
 };
 
 const buildBackground = (image, darkness, position = 'center top') => ({
