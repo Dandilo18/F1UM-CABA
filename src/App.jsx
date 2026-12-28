@@ -441,6 +441,11 @@ export default function App() {
   const [authMode, setAuthMode] = useState('login');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [registerProfile, setRegisterProfile] = useState({
+    nickname: '',
+    favoriteTeam: TEAMS_2027[0],
+    favoriteDriver: DRIVERS_2027[0],
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
@@ -833,7 +838,25 @@ export default function App() {
       if (authMode === 'login') {
         await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
       } else {
-        await createUserWithEmailAndPassword(auth, cleanEmail, passwordInput);
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, passwordInput);
+        const createdUser = cred.user;
+        const cleanNickname =
+          registerProfile.nickname.trim() || cleanEmail.split('@')[0] || 'Jugador';
+        await setDoc(
+          doc(db, 'artifacts', appId, 'public', 'data', 'users', createdUser.uid),
+          {
+            uid: createdUser.uid,
+            email: cleanEmail,
+            role: ADMIN_EMAILS.includes(cleanEmail) ? 'admin' : 'user',
+            nickname: cleanNickname,
+            favoriteTeam: registerProfile.favoriteTeam || TEAMS_2027[0],
+            favoriteDriver: registerProfile.favoriteDriver || DRIVERS_2027[0],
+            createdAt: Date.now(),
+            updatedAt: Date.now(),
+            lastSeen: Date.now(),
+          },
+          { merge: true }
+        );
       }
       setPasswordInput('');
     } catch (err) {
@@ -1378,6 +1401,62 @@ export default function App() {
                 </button>
               </div>
             </div>
+
+            {authMode === 'register' && (
+              <div className="space-y-3 pt-2 border-t border-zinc-800">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-300">
+                  Completá tu perfil de F1UM CABA
+                </p>
+
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Apodo</label>
+                  <input
+                    type="text"
+                    required
+                    value={registerProfile.nickname}
+                    onChange={(e) =>
+                      setRegisterProfile({ ...registerProfile, nickname: e.target.value })
+                    }
+                    placeholder="Ej: ColapintoFan"
+                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Equipo favorito</label>
+                  <select
+                    value={registerProfile.favoriteTeam}
+                    onChange={(e) =>
+                      setRegisterProfile({ ...registerProfile, favoriteTeam: e.target.value })
+                    }
+                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  >
+                    {TEAMS_2027.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs text-zinc-400 mb-1">Piloto favorito</label>
+                  <select
+                    value={registerProfile.favoriteDriver}
+                    onChange={(e) =>
+                      setRegisterProfile({ ...registerProfile, favoriteDriver: e.target.value })
+                    }
+                    className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
+                  >
+                    {DRIVERS_2027.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
 
             {authError && (
               <div className="text-xs text-red-400 flex items-center gap-1.5">
