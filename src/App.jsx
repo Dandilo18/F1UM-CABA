@@ -592,7 +592,7 @@ const sameAnswers = (a = {}, b = {}) =>
 // ============================================================================
 const FONDO_LOGIN = '/fondo-login.png';
 // Rotan en cada inicio de sesión. Si el archivo no existe, se ve el rojo F1.
-const FONDOS_APP = ['/fondo-1.jpg', '/fondo-2.jpg', '/fondo-3.jpg'];
+const FONDOS_APP = [1, 2, 3, 4, 5, 6].map((n) => `/fondo-${n}.jpg`);
 
 const readBackgroundIndex = () => {
   try {
@@ -610,11 +610,11 @@ const nextBackground = () => {
   }
 };
 
-const buildBackground = (image, darkness) => ({
+const buildBackground = (image, darkness, position = 'center top') => ({
   backgroundColor: '#E10600',
   backgroundImage: `linear-gradient(rgba(0,0,0,${darkness}), rgba(0,0,0,${darkness})), url("${image}")`,
   backgroundSize: 'cover',
-  backgroundPosition: 'center top',
+  backgroundPosition: position,
   backgroundAttachment: 'fixed',
 });
 
@@ -2011,7 +2011,7 @@ function App() {
   return (
     <div
       className="min-h-screen text-zinc-100 flex flex-col"
-      style={buildBackground(FONDOS_APP[readBackgroundIndex() % FONDOS_APP.length], 0.45)}
+      style={buildBackground(FONDOS_APP[readBackgroundIndex() % FONDOS_APP.length], 0.45, 'center')}
     >
       <header className="sticky top-0 z-30 bg-[#0b0b0d]/95 backdrop-blur border-b-2 border-[#E10600]">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
