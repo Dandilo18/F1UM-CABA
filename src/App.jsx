@@ -3244,6 +3244,7 @@ export default function App() {
                     onChange={(e) => setSubmissionsRaceId(e.target.value)}
                     className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white min-w-[240px]"
                   >
+                    <option value="preseason">Pretemporada (antes de Bahréin)</option>
                     {races.map((r) => (
                       <option key={r.id} value={r.id}>
                         R{Number(r.round) || 1} • {r.name} ({formatDateDDMMAA(r.date)})
@@ -3264,40 +3265,81 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody>
-                      {picks
-                        .filter((p) => p.raceId === submissionsRaceId)
-                        .map((p) => {
-                          const meta = usersMeta.find((u) => u.id === p.userId);
-                          const sentAt = Number(p.sentAt || p.updatedAt || 0);
-                          return {
-                            id: p.id,
-                            nickname:
-                              meta?.nickname ||
-                              p.email?.split('@')[0] ||
-                              `Jugador ${p.userId.slice(0, 5)}`,
-                            email: p.email || meta?.email || '-',
-                            submissionsCount: Number(p.submissionsCount) || 1,
-                            sentAt,
-                          };
-                        })
-                        .sort((a, b) => (a.sentAt || Infinity) - (b.sentAt || Infinity))
-                        .map((row, idx) => (
-                          <tr key={row.id} className="border-b border-zinc-800/60">
-                            <td className="py-2.5 pr-3 font-black text-amber-400">{idx + 1}</td>
-                            <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
-                            <td className="py-2.5 px-3 text-zinc-400">{row.email}</td>
-                            <td className="py-2.5 px-3 text-zinc-300">{row.submissionsCount}</td>
-                            <td className="py-2.5 pl-3 text-right font-semibold text-emerald-300">
-                              {formatTimestamp(row.sentAt)}
-                            </td>
-                          </tr>
-                        ))}
-                      {picks.filter((p) => p.raceId === submissionsRaceId).length === 0 && (
-                        <tr>
-                          <td colSpan={5} className="py-6 text-center text-zinc-500">
-                            Todavía no hay envíos para esta carrera.
-                          </td>
-                        </tr>
+                      {submissionsRaceId === 'preseason' ? (
+                        <>
+                          {preseasonPicks
+                            .map((p) => {
+                              const meta = usersMeta.find((u) => u.id === p.userId);
+                              const sentAt = Number(p.sentAt || p.updatedAt || 0);
+                              return {
+                                id: p.id || p.userId,
+                                nickname:
+                                  meta?.nickname ||
+                                  p.email?.split('@')[0] ||
+                                  `Jugador ${(p.userId || '').slice(0, 5)}`,
+                                email: p.email || meta?.email || '-',
+                                submissionsCount: Number(p.submissionsCount) || 1,
+                                sentAt,
+                              };
+                            })
+                            .sort((a, b) => (a.sentAt || Infinity) - (b.sentAt || Infinity))
+                            .map((row, idx) => (
+                              <tr key={row.id} className="border-b border-zinc-800/60">
+                                <td className="py-2.5 pr-3 font-black text-amber-400">{idx + 1}</td>
+                                <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
+                                <td className="py-2.5 px-3 text-zinc-400">{row.email}</td>
+                                <td className="py-2.5 px-3 text-zinc-300">{row.submissionsCount}</td>
+                                <td className="py-2.5 pl-3 text-right font-semibold text-emerald-300">
+                                  {formatTimestamp(row.sentAt)}
+                                </td>
+                              </tr>
+                            ))}
+                          {preseasonPicks.length === 0 && (
+                            <tr>
+                              <td colSpan={5} className="py-6 text-center text-zinc-500">
+                                Todavía no hay envíos de pretemporada.
+                              </td>
+                            </tr>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {picks
+                            .filter((p) => p.raceId === submissionsRaceId)
+                            .map((p) => {
+                              const meta = usersMeta.find((u) => u.id === p.userId);
+                              const sentAt = Number(p.sentAt || p.updatedAt || 0);
+                              return {
+                                id: p.id,
+                                nickname:
+                                  meta?.nickname ||
+                                  p.email?.split('@')[0] ||
+                                  `Jugador ${p.userId.slice(0, 5)}`,
+                                email: p.email || meta?.email || '-',
+                                submissionsCount: Number(p.submissionsCount) || 1,
+                                sentAt,
+                              };
+                            })
+                            .sort((a, b) => (a.sentAt || Infinity) - (b.sentAt || Infinity))
+                            .map((row, idx) => (
+                              <tr key={row.id} className="border-b border-zinc-800/60">
+                                <td className="py-2.5 pr-3 font-black text-amber-400">{idx + 1}</td>
+                                <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
+                                <td className="py-2.5 px-3 text-zinc-400">{row.email}</td>
+                                <td className="py-2.5 px-3 text-zinc-300">{row.submissionsCount}</td>
+                                <td className="py-2.5 pl-3 text-right font-semibold text-emerald-300">
+                                  {formatTimestamp(row.sentAt)}
+                                </td>
+                              </tr>
+                            ))}
+                          {picks.filter((p) => p.raceId === submissionsRaceId).length === 0 && (
+                            <tr>
+                              <td colSpan={5} className="py-6 text-center text-zinc-500">
+                                Todavía no hay envíos para esta carrera.
+                              </td>
+                            </tr>
+                          )}
+                        </>
                       )}
                     </tbody>
                   </table>
