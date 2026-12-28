@@ -3005,54 +3005,148 @@ export default function App() {
                 </select>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {questionsDraft.map((q, idx) => (
-                    <div
-                      key={q.id}
-                      className={`bg-[#0b0b0d] rounded-xl p-3 space-y-2 ${
-                        q.type === 'approx' || q.isApprox
-                          ? 'border-2 border-amber-400'
-                          : 'border border-zinc-800'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
-                          <span>{q.label}</span>
-                          {q.type === 'approx' && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-400 text-zinc-950 text-[10px] font-black uppercase">
-                              Aproximación
-                            </span>
-                          )}
-                          {q.isBonus && (
-                            <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase">
-                              Bonus
-                            </span>
-                          )}
-                        </span>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <label className="text-[11px] text-zinc-400 flex items-center gap-1">
-                            Pts:
-                            <input
-                              type="number"
-                              value={q.points}
-                              onChange={(e) => {
-                                const next = [...questionsDraft];
-                                next[idx] = { ...next[idx], points: Number(e.target.value) };
-                                setQuestionsDraft(next);
-                              }}
-                              className="w-16 bg-[#141418] border border-zinc-700 rounded px-2 py-1 text-white"
-                            />
-                          </label>
-                          {q.isBonus && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveBonusQuestion(q.id)}
-                              className="p-1 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
-                              title="Eliminar pregunta bonus"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
+                  {questionsDraft.map((q, idx) => {
+                    const isApproxQ =
+                      q.type === 'approx' || q.type === 'approx_text' || Boolean(q.isApprox);
+                    return (
+                      <div
+                        key={q.id}
+                        className={`bg-[#0b0b0d] rounded-xl p-3 space-y-2 ${
+                          isApproxQ
+                            ? 'border-2 border-amber-400'
+                            : 'border border-zinc-800'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
+                            <span>{q.label}</span>
+                            {isApproxQ && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-400 text-zinc-950 text-[10px] font-black uppercase">
+                                Aproximación
+                              </span>
+                            )}
+                            {q.isBonus && (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase">
+                                Bonus
+                              </span>
+                            )}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <label className="text-[11px] text-zinc-400 flex items-center gap-1">
+                              Pts:
+                              <input
+                                type="number"
+                                value={q.points}
+                                onChange={(e) => {
+                                  const next = [...questionsDraft];
+                                  next[idx] = { ...next[idx], points: Number(e.target.value) };
+                                  setQuestionsDraft(next);
+                                }}
+                                className="w-16 bg-[#141418] border border-zinc-700 rounded px-2 py-1 text-white"
+                              />
+                            </label>
+                            {q.isBonus && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveBonusQuestion(q.id)}
+                                className="p-1 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
+                                title="Eliminar pregunta bonus"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </div>
+
+                        {q.type === 'approx_text' || (q.type === 'approx' && !(q.options && q.options.length)) ? (
+                          <input
+                            type="text"
+                            value={resultsDraft[q.id] ?? ''}
+                            onChange={(e) => setResultsDraft({ ...resultsDraft, [q.id]: e.target.value })}
+                            placeholder="Resultado oficial"
+                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-sm text-white"
+                          />
+                        ) : (
+                          <select
+                            value={resultsDraft[q.id] ?? ''}
+                            onChange={(e) => setResultsDraft({ ...resultsDraft, [q.id]: e.target.value })}
+                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-sm text-white"
+                          >
+                            <option value="">Sin definir</option>
+                            {(q.options || []).map((opt) => (
+                              <option key={opt} value={opt}>{opt}</option>
+                            ))}
+                          </select>
+                        )}
+
+                        {isApproxQ && (() => {
+                          const approxRows = picks
+                            .filter((p) => p.raceId === editingRaceId)
+                            .map((p) => {
+                              const meta = usersMeta.find((u) => u.id === p.userId);
+                              const rawVal = p.answers?.[q.id] ?? '';
+                              const normalizedNum = String(rawVal).replace(',', '.').trim();
+                              const numVal = Number(normalizedNum);
+                              return {
+                                userId: p.userId,
+                                nickname:
+                                  meta?.nickname ||
+                                  p.email?.split('@')[0] ||
+                                  `Jugador ${p.userId.slice(0, 5)}`,
+                                rawVal: rawVal === '' ? '—' : String(rawVal),
+                                numVal:
+                                  rawVal !== '' && !Number.isNaN(numVal)
+                                    ? numVal
+                                    : Number.POSITIVE_INFINITY,
+                                sentAt: Number(p.sentAt || p.updatedAt || p.createdAt || 0),
+                              };
+                            })
+                            .sort((a, b) => {
+                              if (a.numVal !== b.numVal) return a.numVal - b.numVal;
+                              return (a.sentAt || Infinity) - (b.sentAt || Infinity);
+                            });
+
+                          return (
+                            <div className="mt-2 pt-2 border-t border-zinc-800 space-y-1.5">
+                              <p className="text-[10px] font-black uppercase text-amber-300">
+                                Respuestas ordenadas (número • hora de envío)
+                              </p>
+                              {approxRows.length === 0 ? (
+                                <p className="text-[11px] text-zinc-500">
+                                  Todavía no hay prodes cargados para este GP.
+                                </p>
+                              ) : (
+                                <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                                  {approxRows.map((row, rIdx) => (
+                                    <div
+                                      key={`${q.id}-${row.userId}`}
+                                      className="flex items-center justify-between gap-2 text-[11px] bg-[#141418] border border-zinc-800 rounded px-2 py-1"
+                                    >
+                                      <span className="text-zinc-200 truncate">
+                                        <strong className="text-amber-400 mr-1.5">
+                                          {row.rawVal}
+                                        </strong>
+                                        {row.nickname}
+                                        {rIdx < 5 && row.rawVal !== '—' ? (
+                                          <span className="ml-1.5 text-[9px] text-zinc-400">
+                                            #{rIdx + 1}
+                                          </span>
+                                        ) : null}
+                                      </span>
+                                      <span className="text-[10px] text-zinc-400 whitespace-nowrap shrink-0">
+                                        {formatTimestamp(row.sentAt)}
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    );
+                  })}
+                </div>
                       </div>
 
                       {q.type === 'approx' && !(q.options && q.options.length) ? (
