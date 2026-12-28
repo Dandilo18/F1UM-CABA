@@ -239,7 +239,7 @@ const isSafetyCarQuestion = (q) => {
   return label === '¿habrá safety car?' || id === 'safety_car' || id === 'fixed-safety-car';
 };
 
-const mergeWithDefaultQuestions = (existingQuestions = [], defaults = []) => {
+const mergeQuestions = (existingQuestions = [], defaults = []) => {
   const safeExisting = (Array.isArray(existingQuestions) ? existingQuestions : []).filter(
     (q) => !isSafetyCarQuestion(q)
   );
@@ -251,6 +251,8 @@ const mergeWithDefaultQuestions = (existingQuestions = [], defaults = []) => {
   const extras = safeExisting.filter((eq) => eq.isBonus || !defaultIds.has(eq.id));
   return [...mergedDefaults, ...extras];
 };
+
+const mergeWithDefaultQuestions = (...args) => withApproxPoints(mergeQuestions(...args));
 
 // Plantilla Carrera (sin pregunta de Safety Car)
 const DEFAULT_QUESTIONS = [
@@ -346,10 +348,8 @@ const sanitizeSprintQuestions = (list) =>
     }));
 
 // Preguntas de plantilla + bonus propios de ese GP
-const buildSprintQuestions = (templateQuestions, race) => [
-  ...templateQuestions,
-  ...sanitizeSprintQuestions(race?.sprintQuestions),
-];
+const buildSprintQuestions = (templateQuestions, race) =>
+  withApproxPoints([...templateQuestions, ...sanitizeSprintQuestions(race?.sprintQuestions)]);
 
 const getPreseasonQuestionOptions = (q) => {
   if (!q) return [];
@@ -661,6 +661,62 @@ function useBackground() {
     buildBackground(image, darkness, image === '/fondo-7.jpg' ? 'center top' : 'center');
 }
 
+// ============================================================================
+// PREGUNTAS DE APROXIMACIÓN: puntúan los 5 más cercanos.
+// A igual distancia del resultado, entra quien mandó antes el prode.
+// ============================================================================
+const APPROX_WINNERS = 5;
+const APPROX_POINTS = 2;
+
+// Todas las preguntas de aproximación valen lo mismo
+const withApproxPoints = (questions) =>
+  questions.map((q) => (isApproxQuestion(q) ? { ...q, points: APPROX_POINTS } : q));
+
+// Acepta "4", "4°", "P4", "2,5" o tiempos como "1:23.456". Si no es un número, devuelve null
+const toNumber = (value) => {
+  const text = String(value ?? '').trim().replace(',', '.');
+  const time = text.match(/^(\d+):(\d+(?:\.\d+)?)$/);
+  if (time) return Number(time[1]) * 60 + Number(time[2]);
+  const match = text.match(/^p?\s*(\d+(?:\.\d+)?)\s*(?:°|º|s|seg)?$/i);
+  return match ? Number(match[1]) : null;
+};
+
+const isRankedApprox = (q, official) => isApproxQuestion(q) && toNumber(official) !== null;
+
+// Devuelve { idDelProde: puntosGanadosPorAproximación }
+const calculateApproxPoints = (race, racePicks, sprintTemplate = []) => {
+  const points = {};
+  if (!race) return points;
+
+  const rank = (questions, results, field) => {
+    questions.forEach((q) => {
+      const official = results?.[q.id];
+      if (!isRankedApprox(q, official)) return;
+      const target = toNumber(official);
+
+      racePicks
+        .map((p) => ({
+          id: p.id,
+          value: toNumber(p[field]?.[q.id]),
+          sentAt: Number(p.sentAt || p.updatedAt || 0),
+        }))
+        .filter((entry) => entry.value !== null)
+        .map((entry) => ({ ...entry, distance: Math.abs(entry.value - target) }))
+        .sort((a, b) => a.distance - b.distance || a.sentAt - b.sentAt)
+        .slice(0, APPROX_WINNERS)
+        .forEach((entry) => {
+          points[entry.id] = (points[entry.id] || 0) + APPROX_POINTS;
+        });
+    });
+  };
+
+  rank(mergeWithDefaultQuestions(race.questions, DEFAULT_QUESTIONS), race.results, 'answers');
+  if (race.hasSprint) {
+    rank(buildSprintQuestions(sprintTemplate, race), race.sprintResults, 'sprintAnswers');
+  }
+  return points;
+};
+
 const calculateRaceScore = (race, answers = {}, sprintAnswers = {}, sprintTemplate = []) => {
   if (!race) return 0;
   let total = 0;
@@ -669,14 +725,14 @@ const calculateRaceScore = (race, answers = {}, sprintAnswers = {}, sprintTempla
   questions.forEach((q) => {
     const official = results[q.id];
     const picked = answers?.[q.id];
-    if (official !== undefined && official !== '' && normalizeAnswer(picked) === normalizeAnswer(official)) {
+    if (!isRankedApprox(q, official) && official !== undefined && official !== '' && normalizeAnswer(picked) === normalizeAnswer(official)) {
       total += Number(q.points) || 0;
     }
   });
   if (race.hasSprint && race.sprintResults) {
     buildSprintQuestions(sprintTemplate, race).forEach((sq) => {
       const official = race.sprintResults[sq.id];
-      if (official !== undefined && official !== '' && normalizeAnswer(sprintAnswers?.[sq.id]) === normalizeAnswer(official)) {
+      if (!isRankedApprox(sq, official) && official !== undefined && official !== '' && normalizeAnswer(sprintAnswers?.[sq.id]) === normalizeAnswer(official)) {
         total += Number(sq.points) || 1;
       }
     });
@@ -1330,11 +1386,17 @@ function App() {
       return map.get(uid);
     };
 
+    const approxByRace = {};
     for (const p of picks) {
       const race = races.find((r) => r.id === p.raceId);
       if (!race) continue;
+      approxByRace[race.id] =
+        approxByRace[race.id] ||
+        calculateApproxPoints(race, picks.filter((x) => x.raceId === race.id), sprintOnlyQuestions);
       const entry = ensureEntry(p.userId, p.email);
-      entry.points += calculateRaceScore(race, p.answers, p.sprintAnswers, sprintOnlyQuestions);
+      entry.points +=
+        calculateRaceScore(race, p.answers, p.sprintAnswers, sprintOnlyQuestions) +
+        (approxByRace[race.id][p.id] || 0);
       entry.picksCount += 1;
     }
 
@@ -1345,6 +1407,7 @@ function App() {
     const race = races.find((r) => r.id === selectedRankingRaceId) || races[0] || null;
     if (!race) return [];
     const racePicks = picks.filter((p) => p.raceId === race.id);
+    const approx = calculateApproxPoints(race, racePicks, sprintOnlyQuestions);
     const list = racePicks.map((p) => {
       const meta = usersMeta.find((u) => u.id === p.userId);
       return {
@@ -1352,7 +1415,9 @@ function App() {
         nickname: meta?.nickname || p.email?.split('@')[0] || `Jugador ${p.userId.slice(0, 5)}`,
         favoriteTeam: meta?.favoriteTeam || '-',
         favoriteDriver: meta?.favoriteDriver || '-',
-        points: calculateRaceScore(race, p.answers, p.sprintAnswers, sprintOnlyQuestions),
+        points:
+          calculateRaceScore(race, p.answers, p.sprintAnswers, sprintOnlyQuestions) +
+          (approx[p.id] || 0),
       };
     });
     return list.sort((a, b) => b.points - a.points);
