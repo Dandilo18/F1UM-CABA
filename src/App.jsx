@@ -2008,15 +2008,27 @@ export default function App() {
                         </span>
                       )}
                     </div>
-                    <button
-                      onClick={() => {
-                        setSelectedRaceId(r.id);
-                        setActiveTab('prode');
-                      }}
-                      className="px-3 py-1.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold"
-                    >
-                      Cargar Prode
-                    </button>
+                    {r.finished ? (
+                      <button
+                        onClick={() => {
+                          setSelectedRaceId(r.id);
+                          setActiveTab('prode');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-black"
+                      >
+                        Ver Prode
+                      </button>
+                    ) : !r.locked ? (
+                      <button
+                        onClick={() => {
+                          setSelectedRaceId(r.id);
+                          setActiveTab('prode');
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold"
+                      >
+                        Cargar Prode
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               );
