@@ -1544,6 +1544,10 @@ export default function App() {
                   ) : (
                     <span className="text-xs font-bold px-2.5 py-1 rounded bg-emerald-950 border border-emerald-700 text-emerald-300">
                       Abierta
+                    </span>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
                   {mergeWithDefaultQuestions(selectedRace.questions, DEFAULT_QUESTIONS).map((q) => {
                     const isApprox = q.type === 'approx';
@@ -1716,6 +1720,11 @@ export default function App() {
                   </div>
                   {preseasonConfig.finished && (
                     <span className="text-xs font-black px-3 py-1 rounded bg-white text-zinc-950 border border-zinc-200 uppercase tracking-wide">
+                      Terminado
+                    </span>
+                  )}
+                </div>
+
                 <form onSubmit={handleSavePreseason} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
                   {preseasonTemplate.map((q) => {
                     const opts = getPreseasonQuestionOptions(q);
