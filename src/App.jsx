@@ -590,9 +590,9 @@ const sameAnswers = (a = {}, b = {}) =>
 // ============================================================================
 // FONDOS (las imágenes van en la carpeta public del proyecto)
 // ============================================================================
-const FONDO_LOGIN = '/fondo-login.png';
-// Rotan en cada inicio de sesión. Si el archivo no existe, se ve el rojo F1.
-const FONDOS_APP = [1, 2, 3, 4, 5, 6].map((n) => `/fondo-${n}.jpg`);
+// Una sola rotación para el inicio de sesión y el resto de la página.
+// Cambia cada vez que se cierra sesión. Si el archivo no existe, se ve el rojo F1.
+const FONDOS = ['/fondo-login.png', ...[1, 2, 3, 4, 5, 6].map((n) => `/fondo-${n}.jpg`)];
 
 const readBackgroundIndex = () => {
   try {
@@ -617,6 +617,12 @@ const buildBackground = (image, darkness, position = 'center top') => ({
   backgroundPosition: position,
   backgroundAttachment: 'fixed',
 });
+
+// El podio se ancla arriba para no cortar las caras; el resto va centrado
+const currentBackground = (darkness) => {
+  const image = FONDOS[readBackgroundIndex() % FONDOS.length];
+  return buildBackground(image, darkness, image === FONDOS[0] ? 'center top' : 'center');
+};
 
 const calculateRaceScore = (race, answers = {}, sprintAnswers = {}, sprintTemplate = []) => {
   if (!race) return 0;
@@ -1073,10 +1079,8 @@ function App() {
     try {
       const cleanEmail = emailInput.trim().toLowerCase();
       if (authMode === 'login') {
-        nextBackground();
         await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
       } else {
-        nextBackground();
         const cred = await createUserWithEmailAndPassword(auth, cleanEmail, passwordInput);
         const uid = cred.user.uid;
         const nickname =
@@ -1146,6 +1150,7 @@ function App() {
 
   const handleLogout = async () => {
     try {
+      nextBackground();
       await signOut(auth);
       setActiveTab('standings');
     } catch (err) {
@@ -1853,7 +1858,7 @@ function App() {
     return (
       <div
         className="min-h-screen text-zinc-100 flex items-center justify-center p-4"
-        style={buildBackground(FONDO_LOGIN, 0.55)}
+        style={currentBackground(0.55)}
       >
         <div className="w-full max-w-md bg-[#141418] border border-zinc-800 border-t-4 border-t-[#E10600] rounded-xl p-6 space-y-5">
           <div className="flex items-center gap-3">
@@ -2011,7 +2016,7 @@ function App() {
   return (
     <div
       className="min-h-screen text-zinc-100 flex flex-col"
-      style={buildBackground(FONDOS_APP[readBackgroundIndex() % FONDOS_APP.length], 0.45, 'center')}
+      style={currentBackground(0.45)}
     >
       <header className="sticky top-0 z-30 bg-[#0b0b0d]/95 backdrop-blur border-b-2 border-[#E10600]">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
