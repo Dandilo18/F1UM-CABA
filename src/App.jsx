@@ -347,6 +347,19 @@ const formatDateDDMMAA = (iso) => {
   return `${day}/${month}/${year.slice(-2)}`;
 };
 
+const formatTimestamp = (ms) => {
+  if (!ms) return 'Sin hora';
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return 'Sin hora';
+  return d.toLocaleString('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+};
+
 const buildWeekendLabel = (startIso, endIso) => {
   const start = parseLocalDate(startIso);
   const end = parseLocalDate(endIso || startIso);
@@ -2575,6 +2588,70 @@ export default function App() {
                           ))}
                         </select>
                       )}
+
+                      {q.type === 'approx' && (() => {
+                        const approxRows = picks
+                          .filter((p) => p.raceId === editingRaceId)
+                          .map((p) => {
+                            const meta = usersMeta.find((u) => u.id === p.userId);
+                            const rawVal = p.answers?.[q.id] ?? '';
+                            const numVal = Number(rawVal);
+                            return {
+                              userId: p.userId,
+                              nickname:
+                                meta?.nickname ||
+                                p.email?.split('@')[0] ||
+                                `Jugador ${p.userId.slice(0, 5)}`,
+                              rawVal: rawVal === '' ? '—' : String(rawVal),
+                              numVal:
+                                rawVal !== '' && !Number.isNaN(numVal)
+                                  ? numVal
+                                  : Number.POSITIVE_INFINITY,
+                              sentAt: Number(p.createdAt || p.updatedAt || 0),
+                            };
+                          })
+                          .sort((a, b) => {
+                            if (a.numVal !== b.numVal) return a.numVal - b.numVal;
+                            return (a.sentAt || Infinity) - (b.sentAt || Infinity);
+                          });
+
+                        return (
+                          <div className="mt-2 pt-2 border-t border-zinc-800 space-y-1.5">
+                            <p className="text-[10px] font-black uppercase text-amber-300">
+                              Respuestas ordenadas (número • hora de envío)
+                            </p>
+                            {approxRows.length === 0 ? (
+                              <p className="text-[11px] text-zinc-500">
+                                Todavía no hay prodes cargados para este GP.
+                              </p>
+                            ) : (
+                              <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
+                                {approxRows.map((row, rIdx) => (
+                                  <div
+                                    key={`${q.id}-${row.userId}`}
+                                    className="flex items-center justify-between gap-2 text-[11px] bg-[#141418] border border-zinc-800 rounded px-2 py-1"
+                                  >
+                                    <span className="text-zinc-200 truncate">
+                                      <strong className="text-amber-400 mr-1.5">
+                                        {row.rawVal}
+                                      </strong>
+                                      {row.nickname}
+                                      {rIdx < 5 && row.rawVal !== '—' ? (
+                                        <span className="ml-1.5 text-[9px] text-zinc-400">
+                                          #{rIdx + 1}
+                                        </span>
+                                      ) : null}
+                                    </span>
+                                    <span className="text-[10px] text-zinc-400 whitespace-nowrap shrink-0">
+                                      {formatTimestamp(row.sentAt)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   ))}
                 </div>
