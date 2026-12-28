@@ -3884,6 +3884,140 @@ function App() {
               </div>
             )}
 
+            {adminSubTab === 'preseason' && (
+              <div className="space-y-4">
+                <div className="bg-[#0b0b0d] border border-zinc-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-zinc-300">
+                    Estado:{' '}
+                    <strong className="text-amber-400 uppercase">
+                      {preseasonConfig.finished
+                        ? 'Terminado'
+                        : preseasonConfig.locked
+                        ? 'Cerrado'
+                        : 'Abierto'}
+                    </strong>
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleTogglePreseasonLock}
+                      className="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-white"
+                    >
+                      {preseasonConfig.locked ? 'Abrir prode' : 'Cerrar prode (lo oculta)'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleTogglePreseasonFinished}
+                      className="px-3 py-2 rounded-lg bg-white hover:bg-zinc-200 text-xs font-bold text-zinc-950"
+                    >
+                      {preseasonConfig.finished
+                        ? 'Reabrir prode'
+                        : 'Dar por terminado (solo lectura)'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {preseasonTemplate.map((q) => {
+                    const opts = getPreseasonQuestionOptions(q);
+                    return (
+                      <div key={q.id} className="bg-[#0b0b0d] border border-zinc-800 rounded-xl p-3 space-y-2">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            value={q.label}
+                            onChange={(e) => {
+                              const label = e.target.value;
+                              setPreseasonTemplate((prev) =>
+                                prev.map((item) => (item.id === q.id ? { ...item, label } : item))
+                              );
+                            }}
+                            className="flex-1 min-w-0 bg-[#141418] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
+                          />
+                          {preseasonTemplate.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemovePreseasonQuestion(q.id)}
+                              className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
+                              title="Eliminar pregunta"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-zinc-500">
+                          {q.type === 'driver'
+                            ? 'Se responde con la lista de pilotos'
+                            : q.type === 'team'
+                            ? 'Se responde con la lista de equipos'
+                            : opts.length
+                            ? `Opciones: ${opts.join(', ')}`
+                            : 'Se responde con texto libre'}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="bg-[#0b0b0d] border border-dashed border-amber-500/50 rounded-xl p-4 space-y-3">
+                  <h4 className="text-xs font-black uppercase text-amber-400">Agregar pregunta</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <input
+                      type="text"
+                      value={newPreseasonQuestion.label}
+                      onChange={(e) =>
+                        setNewPreseasonQuestion({ ...newPreseasonQuestion, label: e.target.value })
+                      }
+                      placeholder="Ej: ¿Quién será el rookie del año?"
+                      className="sm:col-span-8 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                    <select
+                      value={newPreseasonQuestion.type}
+                      onChange={(e) =>
+                        setNewPreseasonQuestion({ ...newPreseasonQuestion, type: e.target.value })
+                      }
+                      className="sm:col-span-4 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    >
+                      <option value="text">Texto libre</option>
+                      <option value="driver">Lista de pilotos</option>
+                      <option value="team">Lista de equipos</option>
+                      <option value="choice">Opciones propias</option>
+                    </select>
+                  </div>
+                  {newPreseasonQuestion.type === 'choice' && (
+                    <input
+                      type="text"
+                      value={newPreseasonQuestion.optionsText}
+                      onChange={(e) =>
+                        setNewPreseasonQuestion({
+                          ...newPreseasonQuestion,
+                          optionsText: e.target.value,
+                        })
+                      }
+                      placeholder="Opciones separadas por coma"
+                      className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleAddPreseasonQuestion}
+                    className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Agregar pregunta
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSavePreseasonTemplate}
+                  className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
+                >
+                  Guardar Plantilla Pretemporada
+                </button>
+              </div>
+            )}
+
             {adminSubTab === 'submissions' && (
               <div className="space-y-3">
                 <select
