@@ -478,7 +478,8 @@ export default function App() {
   const [missingSprintIds, setMissingSprintIds] = useState({});
   const [missingPreseasonIds, setMissingPreseasonIds] = useState({});
   const [submissionsRaceId, setSubmissionsRaceId] = useState('');
-
+  const [selectedSubmissionKey, setSelectedSubmissionKey] = useState('');
+  const [deleteConfirmTarget, setDeleteConfirmTarget] = useState(null);
   // Perfil draft
   const [profileForm, setProfileForm] = useState({
     nickname: '',
@@ -746,6 +747,10 @@ export default function App() {
     setSubmissionsRaceId((prev) => (races.some((r) => r.id === prev) ? prev : races[0].id));
   }, [races]);
 
+  useEffect(() => {
+    setSelectedSubmissionKey('');
+  }, [submissionsRaceId]);
+
   const handleSelectScheduleRace = (raceId) => {
     setScheduleEditorRaceId(raceId);
     const r = races.find((item) => item.id === raceId);
@@ -826,34 +831,34 @@ export default function App() {
     setAuthBusy(true);
     try {
       const cleanEmail = emailInput.trim().toLowerCase();
-      if (authMode === 'login') {
-        await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
+  const handleDeletePickSubmission = async (target) => {
+    if (!target) return;
+    try {
+      if (target.kind === 'preseason') {
+        const docId = target.docId || target.userId;
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'preseason', docId));
+        if (target.userId === user?.uid) {
+          setPreseasonDraft({});
+          setPreseasonSavedMsg('Tu prode de pretemporada fue eliminado.');
+        }
       } else {
-        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, passwordInput);
-        const createdUser = cred.user;
-        const cleanNickname =
-          registerProfile.nickname.trim() || cleanEmail.split('@')[0] || 'Jugador';
-        await setDoc(
-          doc(db, 'artifacts', appId, 'public', 'data', 'users', createdUser.uid),
-          {
-            uid: createdUser.uid,
-            email: cleanEmail,
-            role: ADMIN_EMAILS.includes(cleanEmail) ? 'admin' : 'user',
-            nickname: cleanNickname,
-            favoriteTeam: registerProfile.favoriteTeam || TEAMS_2027[0],
-            favoriteDriver: registerProfile.favoriteDriver || DRIVERS_2027[0],
-            createdAt: Date.now(),
-            updatedAt: Date.now(),
-            lastSeen: Date.now(),
-          },
-          { merge: true }
-        );
+        const docId = target.docId || `${target.userId}_${target.raceId}`;
+        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'picks', docId));
+        if (target.userId === user?.uid && target.raceId === selectedRace?.id) {
+          setPickDraft({});
+          setSprintDraft({});
+          setSaveBanner('Tu prode de esta carrera fue eliminado.');
+        }
       }
-      setPasswordInput('');
+      if (selectedSubmissionKey === target.key) {
+        setSelectedSubmissionKey('');
+      }
+      notifyAdmin(`Prode de ${target.nickname || 'jugador'} eliminado.`);
     } catch (err) {
-      setAuthError(err?.message || 'Error de autenticación.');
+      console.error('Error eliminando prode:', err);
+      notifyAdmin('Error al eliminar el prode.');
     } finally {
-      setAuthBusy(false);
+      setDeleteConfirmTarget(null);
     }
   };
 
@@ -1891,14 +1896,37 @@ export default function App() {
                     Terminado • Solo lectura (revisión de respuestas)
                   </div>
                 ) : (
-                  <button
-                    type="submit"
-                    disabled={selectedRace.locked}
-                    className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] disabled:opacity-50 text-white text-sm font-bold flex items-center gap-2"
-                  >
-                    <Save className="w-4 h-4" />
-                    Guardar Prode
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="submit"
+                      disabled={selectedRace.locked}
+                      className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] disabled:opacity-50 text-white text-sm font-bold flex items-center gap-2"
+                    >
+                      <Save className="w-4 h-4" />
+                      Guardar Prode
+                    </button>
+                    {picks.some((p) => p.raceId === selectedRace.id && p.userId === user.uid) && (
+                      <button
+                        type="button"
+                        disabled={selectedRace.locked}
+                        onClick={() =>
+                          setDeleteConfirmTarget({
+                            kind: 'race',
+                            raceId: selectedRace.id,
+                            userId: user.uid,
+                            docId: `${user.uid}_${selectedRace.id}`,
+                            key: `${user.uid}_${selectedRace.id}`,
+                            nickname: currentUserMeta?.nickname || 'tu prode',
+                            raceName: selectedRace.name,
+                          })
+                        }
+                        className="px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-red-950 border border-red-700/60 disabled:opacity-50 text-red-300 text-xs font-bold flex items-center gap-1.5"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Borrar mi prode
+                      </button>
+                    )}
+                  </div>
                 )}
               </form>
             )}
@@ -3236,7 +3264,7 @@ export default function App() {
                       Registro de Envíos por Carrera
                     </h3>
                     <p className="text-xs text-zinc-400">
-                      Orden cronológico del primero al último. Si alguien edita su prode, se reemplaza por su nuevo horario.
+                      Orden cronológico del primero al último. Tocá a una persona para ver qué respondió.
                     </p>
                   </div>
                   <select
@@ -3253,97 +3281,220 @@ export default function App() {
                   </select>
                 </div>
 
-                <div className="overflow-x-auto bg-[#0b0b0d] border border-zinc-800 rounded-xl p-3">
-                  <table className="w-full text-left text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-zinc-800 text-zinc-400 uppercase">
-                        <th className="py-2 pr-3">#</th>
-                        <th className="py-2 px-3">Jugador</th>
-                        <th className="py-2 px-3">Email</th>
-                        <th className="py-2 px-3">Envíos</th>
-                        <th className="py-2 pl-3 text-right">Día y hora</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {submissionsRaceId === 'preseason' ? (
-                        <>
-                          {preseasonPicks
-                            .map((p) => {
-                              const meta = usersMeta.find((u) => u.id === p.userId);
-                              const sentAt = Number(p.sentAt || p.updatedAt || 0);
-                              return {
-                                id: p.id || p.userId,
-                                nickname:
-                                  meta?.nickname ||
-                                  p.email?.split('@')[0] ||
-                                  `Jugador ${(p.userId || '').slice(0, 5)}`,
-                                email: p.email || meta?.email || '-',
-                                submissionsCount: Number(p.submissionsCount) || 1,
-                                sentAt,
-                              };
-                            })
-                            .sort((a, b) => (a.sentAt || Infinity) - (b.sentAt || Infinity))
-                            .map((row, idx) => (
-                              <tr key={row.id} className="border-b border-zinc-800/60">
-                                <td className="py-2.5 pr-3 font-black text-amber-400">{idx + 1}</td>
-                                <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
-                                <td className="py-2.5 px-3 text-zinc-400">{row.email}</td>
-                                <td className="py-2.5 px-3 text-zinc-300">{row.submissionsCount}</td>
-                                <td className="py-2.5 pl-3 text-right font-semibold text-emerald-300">
-                                  {formatTimestamp(row.sentAt)}
+                {(() => {
+                  const isPreseason = submissionsRaceId === 'preseason';
+                  const activeRace = isPreseason
+                    ? null
+                    : races.find((r) => r.id === submissionsRaceId) || null;
+                  const sourceRows = isPreseason
+                    ? preseasonPicks
+                    : picks.filter((p) => p.raceId === submissionsRaceId);
+
+                  const orderedRows = sourceRows
+                    .map((p) => {
+                      const meta = usersMeta.find((u) => u.id === p.userId);
+                      const sentAt = Number(p.sentAt || p.updatedAt || 0);
+                      const key = p.id || p.userId;
+                      return {
+                        raw: p,
+                        key,
+                        nickname:
+                          meta?.nickname ||
+                          p.email?.split('@')[0] ||
+                          `Jugador ${(p.userId || '').slice(0, 5)}`,
+                        email: p.email || meta?.email || '-',
+                        submissionsCount: Number(p.submissionsCount) || 1,
+                        sentAt,
+                      };
+                    })
+                    .sort((a, b) => (a.sentAt || Infinity) - (b.sentAt || Infinity));
+
+                  const selectedRow =
+                    orderedRows.find((r) => r.key === selectedSubmissionKey) || null;
+
+                  const raceQuestions = activeRace
+                    ? mergeWithDefaultQuestions(activeRace.questions, DEFAULT_QUESTIONS)
+                    : [];
+
+                  return (
+                    <div className="space-y-4">
+                      <div className="overflow-x-auto bg-[#0b0b0d] border border-zinc-800 rounded-xl p-3">
+                        <table className="w-full text-left text-xs border-collapse">
+                          <thead>
+                            <tr className="border-b border-zinc-800 text-zinc-400 uppercase">
+                              <th className="py-2 pr-3">#</th>
+                              <th className="py-2 px-3">Jugador</th>
+                              <th className="py-2 px-3">Email</th>
+                              <th className="py-2 px-3">Envíos</th>
+                              <th className="py-2 px-3 text-right">Día y hora</th>
+                              <th className="py-2 pl-2 text-right">Acción</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {orderedRows.map((row, idx) => {
+                              const isSelected = row.key === selectedSubmissionKey;
+                              return (
+                                <tr
+                                  key={row.key}
+                                  onClick={() =>
+                                    setSelectedSubmissionKey(isSelected ? '' : row.key)
+                                  }
+                                  className={`border-b border-zinc-800/60 cursor-pointer transition ${
+                                    isSelected ? 'bg-amber-500/15' : 'hover:bg-zinc-900/70'
+                                  }`}
+                                >
+                                  <td className="py-2.5 pr-3 font-black text-amber-400">
+                                    {idx + 1}
+                                  </td>
+                                  <td className="py-2.5 px-3 font-bold text-white">
+                                    {row.nickname}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-zinc-400">{row.email}</td>
+                                  <td className="py-2.5 px-3 text-zinc-300">
+                                    {row.submissionsCount}
+                                  </td>
+                                  <td className="py-2.5 px-3 text-right font-semibold text-emerald-300">
+                                    {formatTimestamp(row.sentAt)}
+                                  </td>
+                                  <td
+                                    className="py-2.5 pl-2 text-right"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setDeleteConfirmTarget({
+                                          kind: isPreseason ? 'preseason' : 'race',
+                                          raceId: isPreseason ? '' : submissionsRaceId,
+                                          userId: row.raw.userId,
+                                          docId: row.raw.id || row.raw.userId,
+                                          key: row.key,
+                                          nickname: row.nickname,
+                                          raceName: isPreseason
+                                            ? 'Pretemporada'
+                                            : activeRace?.name || 'Carrera',
+                                        })
+                                      }
+                                      className="px-2.5 py-1 rounded bg-zinc-900 hover:bg-red-900 border border-red-700/60 text-red-300 text-[11px] font-bold inline-flex items-center gap-1"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                      Borrar
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                            {orderedRows.length === 0 && (
+                              <tr>
+                                <td colSpan={6} className="py-6 text-center text-zinc-500">
+                                  {isPreseason
+                                    ? 'Todavía no hay envíos de pretemporada.'
+                                    : 'Todavía no hay envíos para esta carrera.'}
                                 </td>
                               </tr>
-                            ))}
-                          {preseasonPicks.length === 0 && (
-                            <tr>
-                              <td colSpan={5} className="py-6 text-center text-zinc-500">
-                                Todavía no hay envíos de pretemporada.
-                              </td>
-                            </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {selectedRow && (
+                        <div className="bg-[#0b0b0d] border border-amber-500/50 rounded-xl p-4 space-y-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                            <div>
+                              <h4 className="text-sm font-black uppercase text-white">
+                                Respuestas de {selectedRow.nickname}
+                              </h4>
+                              <p className="text-xs text-zinc-400">
+                                Enviado: {formatTimestamp(selectedRow.sentAt)} • Envíos:{' '}
+                                {selectedRow.submissionsCount}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedSubmissionKey('')}
+                              className="px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200"
+                            >
+                              Cerrar
+                            </button>
+                          </div>
+
+                          {isPreseason ? (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                              {preseasonTemplate.map((q) => {
+                                const ans =
+                                  selectedRow.raw?.answers?.[q.id] ??
+                                  selectedRow.raw?.[q.id] ??
+                                  '—';
+                                return (
+                                  <div
+                                    key={q.id}
+                                    className="bg-[#141418] border border-zinc-800 rounded-lg p-3 space-y-1"
+                                  >
+                                    <div className="text-[11px] text-zinc-400">{q.label}</div>
+                                    <div className="text-xs font-bold text-white">{ans || '—'}</div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div className="space-y-4">
+                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                {raceQuestions.map((q) => {
+                                  const ans = selectedRow.raw?.answers?.[q.id] ?? '—';
+                                  const official = activeRace?.results?.[q.id];
+                                  const isHit =
+                                    official !== undefined &&
+                                    official !== '' &&
+                                    ans === official;
+                                  return (
+                                    <div
+                                      key={q.id}
+                                      className={`bg-[#141418] border rounded-lg p-3 space-y-1 ${
+                                        isHit ? 'border-emerald-500/70' : 'border-zinc-800'
+                                      }`}
+                                    >
+                                      <div className="text-[11px] text-zinc-400">{q.label}</div>
+                                      <div className="text-xs font-bold text-white">
+                                        {ans || '—'}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+
+                              {activeRace?.hasSprint && (
+                                <div className="space-y-2 pt-2 border-t border-zinc-800">
+                                  <div className="text-xs font-black uppercase text-sky-300">
+                                    Respuestas Sprint
+                                  </div>
+                                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                    {sprintOnlyQuestions.map((sq) => {
+                                      const ans =
+                                        selectedRow.raw?.sprintAnswers?.[sq.id] ?? '—';
+                                      return (
+                                        <div
+                                          key={sq.id}
+                                          className="bg-[#141418] border border-sky-500/30 rounded-lg p-3 space-y-1"
+                                        >
+                                          <div className="text-[11px] text-zinc-400">
+                                            {sq.label}
+                                          </div>
+                                          <div className="text-xs font-bold text-sky-200">
+                                            {ans || '—'}
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           )}
-                        </>
-                      ) : (
-                        <>
-                          {picks
-                            .filter((p) => p.raceId === submissionsRaceId)
-                            .map((p) => {
-                              const meta = usersMeta.find((u) => u.id === p.userId);
-                              const sentAt = Number(p.sentAt || p.updatedAt || 0);
-                              return {
-                                id: p.id,
-                                nickname:
-                                  meta?.nickname ||
-                                  p.email?.split('@')[0] ||
-                                  `Jugador ${p.userId.slice(0, 5)}`,
-                                email: p.email || meta?.email || '-',
-                                submissionsCount: Number(p.submissionsCount) || 1,
-                                sentAt,
-                              };
-                            })
-                            .sort((a, b) => (a.sentAt || Infinity) - (b.sentAt || Infinity))
-                            .map((row, idx) => (
-                              <tr key={row.id} className="border-b border-zinc-800/60">
-                                <td className="py-2.5 pr-3 font-black text-amber-400">{idx + 1}</td>
-                                <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
-                                <td className="py-2.5 px-3 text-zinc-400">{row.email}</td>
-                                <td className="py-2.5 px-3 text-zinc-300">{row.submissionsCount}</td>
-                                <td className="py-2.5 pl-3 text-right font-semibold text-emerald-300">
-                                  {formatTimestamp(row.sentAt)}
-                                </td>
-                              </tr>
-                            ))}
-                          {picks.filter((p) => p.raceId === submissionsRaceId).length === 0 && (
-                            <tr>
-                              <td colSpan={5} className="py-6 text-center text-zinc-500">
-                                Todavía no hay envíos para esta carrera.
-                              </td>
-                            </tr>
-                          )}
-                        </>
+                        </div>
                       )}
-                    </tbody>
-                  </table>
-                </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -3374,6 +3525,45 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {deleteConfirmTarget && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#141418] border-2 border-red-600 rounded-xl p-5 space-y-4 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-6 h-6 text-red-500 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h3 className="text-base font-black uppercase text-white">
+                  ¿En serio querés borrar este prode?
+                </h3>
+                <p className="text-xs text-zinc-300 leading-relaxed">
+                  Vas a eliminar el prode de{' '}
+                  <strong className="text-white">{deleteConfirmTarget.nickname}</strong> en{' '}
+                  <strong className="text-amber-300">{deleteConfirmTarget.raceName}</strong>.
+                  Esta acción no se puede deshacer.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmTarget(null)}
+                className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeletePickSubmission(deleteConfirmTarget)}
+                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-black text-white flex items-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Sí, borrar prode
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
