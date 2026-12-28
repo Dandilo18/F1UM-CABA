@@ -285,12 +285,12 @@ const DEFAULT_QUESTIONS = [
 
 // Preguntas extra de Sprint (exclusivas de la Sprint)
 const DEFAULT_SPRINT_EXTRA_QUESTIONS = [
-  { id: 'sprint_pole', label: '¿Quién obtendrá la pole position de la Carrera Sprint?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
-  { id: 'sprint_winner', label: '¿Quién ganara la Carrera Sprint?', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
-  { id: 'sprint_p8', label: '¿Quién será el ultimo en puntuar en la Carrera Sprint? (8° puesto)', type: 'driver', points: 1, options: DRIVERS_2027, isFixed: true },
-  { id: 'sprint_pitstops', label: '¿Cuántas paradas habrá en boxes? (No Stop and Go ni Abandonos)', type: 'approx_text', points: 1, options: [], isFixed: true },
-  { id: 'sprint_sc_vsc', label: '¿Habrá SC/VSC en la Carrera Sprint?', type: 'choice', points: 1, options: ['Sí', 'No'], isFixed: true },
-];
+const getPreseasonQuestionOptions = (q) => {
+  if (!q) return [];
+  if (q.type === 'driver') return DRIVERS_2027;
+  if (q.type === 'team') return TEAMS_2027;
+  return Array.isArray(q.options) ? q.options : [];
+};
 
 // Plantilla exclusiva para Pretemporada (separada de carreras y posiciones)
 const DEFAULT_PRESEASON_TEMPLATE = [
@@ -695,12 +695,13 @@ export default function App() {
     const mine = preseasonPicks.find((p) => p.userId === user.uid);
     const baseDraft = {};
     preseasonTemplate.forEach((q) => {
+      const opts = getPreseasonQuestionOptions(q);
       if (mine?.answers && mine.answers[q.id] !== undefined) {
         baseDraft[q.id] = mine.answers[q.id];
       } else if (mine && mine[q.id] !== undefined) {
         baseDraft[q.id] = mine[q.id];
-      } else if (q.options?.length) {
-        baseDraft[q.id] = q.options[0];
+      } else if (opts.length) {
+        baseDraft[q.id] = opts[0];
       } else {
         baseDraft[q.id] = '';
       }
@@ -906,13 +907,23 @@ export default function App() {
       notifyAdmin('Escribí la pregunta de pretemporada.');
       return;
     }
-    const options = (newPreseasonQuestion.optionsText || '')
+    const customOptions = (newPreseasonQuestion.optionsText || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
     const id = `pre_${Date.now()}`;
     const type =
-      newPreseasonQuestion.type === 'choice' && options.length ? 'choice' : newPreseasonQuestion.type;
+      newPreseasonQuestion.type === 'choice' && !customOptions.length
+        ? 'text'
+        : newPreseasonQuestion.type;
+    const options =
+      type === 'driver'
+        ? DRIVERS_2027
+        : type === 'team'
+        ? TEAMS_2027
+        : type === 'choice'
+        ? customOptions
+        : [];
     setPreseasonTemplate((prev) => [...prev, { id, label: cleanLabel, type, options }]);
     setNewPreseasonQuestion({ label: '', type: 'text', optionsText: '' });
     notifyAdmin('Pregunta agregada. Tocá "Guardar Plantilla Pretemporada".');
@@ -1710,10 +1721,12 @@ export default function App() {
                 </div>
 
                 <form onSubmit={handleSavePreseason} className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {preseasonTemplate.map((q) => (
+                  {preseasonTemplate.map((q) => {
+                    const opts = getPreseasonQuestionOptions(q);
+                    return (
                     <div key={q.id}>
                       <label className="block text-xs text-zinc-400 mb-1">{q.label}</label>
-                      {q.options && q.options.length > 0 ? (
+                      {opts.length > 0 ? (
                         <select
                           disabled={preseasonConfig.finished}
                           value={preseasonDraft[q.id] ?? ''}
@@ -1722,7 +1735,7 @@ export default function App() {
                           }
                           className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
                         >
-                          {q.options.map((opt) => (
+                          {opts.map((opt) => (
                             <option key={opt} value={opt}>{opt}</option>
                           ))}
                         </select>
@@ -1739,7 +1752,8 @@ export default function App() {
                         />
                       )}
                     </div>
-                  ))}
+                  );
+                  })}
                   <div className="md:col-span-3 flex items-center gap-3">
                     {preseasonConfig.finished ? (
                       <div className="px-4 py-2 rounded-lg bg-white text-zinc-950 text-xs font-black uppercase tracking-wide">
