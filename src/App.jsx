@@ -1400,8 +1400,16 @@ function App() {
       entry.picksCount += 1;
     }
 
+    // Pretemporada: suma cuando el admin carga la respuesta correcta
+    for (const p of preseasonPicks) {
+      preseasonTemplate.forEach((q) => {
+        if (!q.result || normalizeAnswer(p.answers?.[q.id]) !== normalizeAnswer(q.result)) return;
+        ensureEntry(p.userId, p.email).points += Number(q.points ?? 1);
+      });
+    }
+
     return Array.from(map.values()).sort((a, b) => b.points - a.points);
-  }, [picks, races, usersMeta, sprintOnlyQuestions]);
+  }, [picks, races, usersMeta, sprintOnlyQuestions, preseasonPicks, preseasonTemplate]);
 
   const raceStandings = useMemo(() => {
     const race = races.find((r) => r.id === selectedRankingRaceId) || races[0] || null;
@@ -4313,6 +4321,57 @@ function App() {
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           )}
+                        </div>
+                        <div className="flex gap-2">
+                          <label className="w-20 text-[10px] uppercase text-zinc-400">
+                            Puntos
+                            <input
+                              type="number"
+                              min="0"
+                              value={q.points ?? 1}
+                              onChange={(e) => {
+                                const points = e.target.value === '' ? '' : Number(e.target.value);
+                                setPreseasonTemplate((prev) =>
+                                  prev.map((item) => (item.id === q.id ? { ...item, points } : item))
+                                );
+                              }}
+                              className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white"
+                            />
+                          </label>
+                          <label className="flex-1 min-w-0 text-[10px] uppercase text-zinc-400">
+                            Respuesta correcta (fin de año)
+                            {opts.length ? (
+                              <select
+                                value={q.result || ''}
+                                onChange={(e) => {
+                                  const result = e.target.value;
+                                  setPreseasonTemplate((prev) =>
+                                    prev.map((item) => (item.id === q.id ? { ...item, result } : item))
+                                  );
+                                }}
+                                className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white"
+                              >
+                                <option value="">Sin definir</option>
+                                {opts.map((o) => (
+                                  <option key={o} value={o}>
+                                    {o}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                type="text"
+                                value={q.result || ''}
+                                onChange={(e) => {
+                                  const result = e.target.value;
+                                  setPreseasonTemplate((prev) =>
+                                    prev.map((item) => (item.id === q.id ? { ...item, result } : item))
+                                  );
+                                }}
+                                className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-2 py-1.5 text-xs text-white"
+                              />
+                            )}
+                          </label>
                         </div>
                         <p className="text-[11px] text-zinc-500">
                           {q.type === 'driver'
