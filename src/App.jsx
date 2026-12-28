@@ -3226,191 +3226,366 @@ export default function App() {
 
             {adminSubTab === 'sprint' && (
               <div className="space-y-4">
-                <div className="bg-[#0b0b0d] border border-sky-500/40 rounded-xl p-4 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
-                        Sprint
-                      </span>
-                      <div>
-                        <h3 className="text-xs font-black uppercase text-sky-300">
-                          GP específico de Sprint (Bonus y Resultados)
-                        </h3>
-                        <p className="text-[11px] text-zinc-400">
-                          Elegí un GP con formato Sprint para cargarle preguntas bonus propias o resultados oficiales.
-                        </p>
-                      </div>
-                    </div>
+                {(() => {
+                  const sprintRaceList = races.filter((r) => Boolean(r.hasSprint));
+                  const activeSprintRace =
+                    sprintRaceList.find((r) => r.id === editingSprintRaceId) ||
+                    sprintRaceList[0] ||
+                    null;
 
-                    <select
-                      value={editingSprintRaceId}
-                      onChange={(e) => setEditingSprintRaceId(e.target.value)}
-                      className="bg-[#141418] border border-sky-500/50 rounded-lg px-3 py-2 text-sm text-white min-w-[230px]"
-                    >
-                      {races.filter((r) => Boolean(r.hasSprint)).length === 0 ? (
-                        <option value="">No hay GPs con Sprint activado</option>
-                      ) : (
-                        races
-                          .filter((r) => Boolean(r.hasSprint))
-                          .map((r) => (
-                            <option key={r.id} value={r.id}>
-                              R{Number(r.round) || 1} • {r.name}
-                            </option>
-                          ))
-                      )}
-                    </select>
-                  </div>
+                  const gpBonusList = Array.isArray(activeSprintRace?.sprintQuestions)
+                    ? activeSprintRace.sprintQuestions
+                    : [];
 
-                  {(() => {
-                    const activeSprintRace = races.find((r) => r.id === editingSprintRaceId);
-                    if (!activeSprintRace) {
-                      return (
-                        <p className="text-xs text-zinc-500">
-                          Marcá algún GP como &quot;Formato Sprint&quot; en Carreras y Sesiones para editarlo acá.
-                        </p>
+                  const gpDraft = activeSprintRace
+                    ? sprintRaceBonusDrafts[activeSprintRace.id] || {
+                        label: '',
+                        points: 1,
+                        answerType: 'text',
+                        optionsText: '',
+                        isApprox: false,
+                      }
+                    : {
+                        label: '',
+                        points: 1,
+                        answerType: 'text',
+                        optionsText: '',
+                        isApprox: false,
+                      };
+
+                  const unifiedSprintQuestions = [
+                    ...sprintOnlyQuestions.map((sq, idx) => ({
+                      ...sq,
+                      source: 'template',
+                      templateIndex: idx,
+                    })),
+                    ...gpBonusList.map((bq) => ({
+                      ...bq,
+                      source: 'gp_bonus',
+                    })),
+                  ];
+
+                  const handleSaveUnifiedSprint = async () => {
+                    if (!isAdmin) return;
+                    try {
+                      await setDoc(
+                        doc(db, 'artifacts', appId, 'public', 'data', 'config', 'sprint'),
+                        { questions: sprintExtraTemplate, updatedAt: Date.now() },
+                        { merge: true }
                       );
+
+                      if (activeSprintRace) {
+                        await setDoc(
+                          doc(db, 'artifacts', appId, 'public', 'data', 'races', activeSprintRace.id),
+                          { sprintResults: sprintResultsDraft },
+                          { merge: true }
+                        );
+                      }
+
+                      notifyAdmin(
+                        activeSprintRace
+                          ? `Plantilla Sprint y resultados de ${activeSprintRace.name} guardados.`
+                          : 'Plantilla Sprint guardada correctamente.'
+                      );
+                    } catch (err) {
+                      console.error(err);
+                      notifyAdmin('Error guardando la Plantilla Sprint.');
                     }
+                  };
 
-                    const gpBonusList = Array.isArray(activeSprintRace.sprintQuestions)
-                      ? activeSprintRace.sprintQuestions
-                      : [];
-                    const gpDraft = sprintRaceBonusDrafts[activeSprintRace.id] || {
-                      label: '',
-                      points: 1,
-                      answerType: 'text',
-                      optionsText: '',
-                    };
-                    const allSprintQuestionsForRace = [
-                      ...sprintOnlyQuestions,
-                      ...gpBonusList,
-                    ];
-
-                    return (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {allSprintQuestionsForRace.map((sq) => (
-                            <div
-                              key={sq.id}
-                              className="bg-[#141418] border border-zinc-800 rounded-lg p-3 space-y-2"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <span className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
-                                  <span>{sq.label}</span>
-                                  {gpBonusList.some((b) => b.id === sq.id) && (
-                                    <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase">
-                                      Bonus GP
-                                    </span>
-                                  )}
-                                </span>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="text-[11px] font-bold text-sky-300">
-                                    +{sq.points || 1} pts
-                                  </span>
-                                  {gpBonusList.some((b) => b.id === sq.id) && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleRemoveSprintRaceBonusQuestion(
-                                          activeSprintRace.id,
-                                          sq.id
-                                        )
-                                      }
-                                      className="p-1 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
-                                      title="Eliminar bonus de este GP"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-
-                              {sq.type === 'approx_text' ||
-                              (sq.type === 'approx' && !(sq.options && sq.options.length)) ? (
-                                <input
-                                  type="text"
-                                  value={sprintResultsDraft[sq.id] ?? ''}
-                                  onChange={(e) =>
-                                    setSprintResultsDraft({
-                                      ...sprintResultsDraft,
-                                      [sq.id]: e.target.value,
-                                    })
-                                  }
-                                  placeholder="Resultado oficial Sprint"
-                                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                                />
-                              ) : (
-                                <select
-                                  value={sprintResultsDraft[sq.id] ?? ''}
-                                  onChange={(e) =>
-                                    setSprintResultsDraft({
-                                      ...sprintResultsDraft,
-                                      [sq.id]: e.target.value,
-                                    })
-                                  }
-                                  className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
-                                >
-                                  <option value="">Sin definir</option>
-                                  {(sq.options && sq.options.length
-                                    ? sq.options
-                                    : DRIVERS_2027
-                                  ).map((opt) => (
-                                    <option key={opt} value={opt}>
-                                      {opt}
-                                    </option>
-                                  ))}
-                                </select>
-                              )}
+                  return (
+                    <>
+                      <div className="bg-[#0b0b0d] border border-sky-500/40 rounded-xl p-4 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
+                              Sprint
+                            </span>
+                            <div>
+                              <h3 className="text-sm font-black uppercase text-sky-300">
+                                Plantilla Sprint (Preguntas Fijas, Bonus y Resultados)
+                              </h3>
+                              <p className="text-xs text-zinc-400">
+                                Una sola sección unificada como Plantilla Carrera: elegí el GP Sprint,
+                                editá preguntas o puntos, cargá resultados y agregá bonus.
+                              </p>
                             </div>
+                          </div>
+
+                          <select
+                            value={activeSprintRace?.id || ''}
+                            onChange={(e) => setEditingSprintRaceId(e.target.value)}
+                            className="bg-[#141418] border border-sky-500/50 rounded-lg px-3 py-2 text-sm text-white min-w-[240px]"
+                          >
+                            {sprintRaceList.length === 0 ? (
+                              <option value="">No hay GPs con Sprint activado</option>
+                            ) : (
+                              sprintRaceList.map((r) => (
+                                <option key={r.id} value={r.id}>
+                                  R{Number(r.round) || 1} • {r.name}
+                                </option>
+                              ))
+                            )}
+                          </select>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5">
+                          {SPRINT_TEMPLATE_GPS.map((gpName, idx) => (
+                            <span
+                              key={gpName}
+                              className="px-2.5 py-1 rounded-lg bg-[#141418] border border-zinc-700 text-[11px] font-semibold text-zinc-200"
+                            >
+                              {idx + 1}. {gpName}
+                            </span>
                           ))}
                         </div>
 
-                        <div className="bg-[#141418] border border-dashed border-sky-400/60 rounded-xl p-3.5 space-y-2.5">
-                          <h4 className="text-xs font-black uppercase text-sky-300">
-                            Agregar pregunta bonus solo para {activeSprintRace.name}
-                          </h4>
-                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {unifiedSprintQuestions.map((sq) => {
+                            const isApproxQ =
+                              sq.type === 'approx' ||
+                              sq.type === 'approx_text' ||
+                              Boolean(sq.isApprox);
+                            const isGpBonus = sq.source === 'gp_bonus';
+                            const options =
+                              sq.options && sq.options.length
+                                ? sq.options
+                                : sq.type === 'team'
+                                ? TEAMS_2027
+                                : DRIVERS_2027;
+
+                            return (
+                              <div
+                                key={sq.id}
+                                className={`bg-[#141418] rounded-xl p-3.5 space-y-2.5 ${
+                                  isApproxQ
+                                    ? 'border-2 border-amber-400'
+                                    : 'border border-sky-500/30'
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="space-y-1 flex-1 min-w-0">
+                                    {!isGpBonus ? (
+                                      <input
+                                        type="text"
+                                        value={sq.label}
+                                        onChange={(e) => {
+                                          const next = [...sprintExtraTemplate];
+                                          const targetIdx = next.findIndex((item) => item.id === sq.id);
+                                          if (targetIdx !== -1) {
+                                            next[targetIdx] = {
+                                              ...next[targetIdx],
+                                              label: e.target.value,
+                                            };
+                                            setSprintExtraTemplate(next);
+                                          }
+                                        }}
+                                        className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white"
+                                      />
+                                    ) : (
+                                      <div className="text-xs font-bold text-white leading-snug">
+                                        {sq.label}
+                                      </div>
+                                    )}
+
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="px-1.5 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
+                                        Sprint
+                                      </span>
+                                      {isApproxQ && (
+                                        <span className="px-1.5 py-0.5 rounded bg-amber-400 text-zinc-950 text-[10px] font-black uppercase">
+                                          Aproximación
+                                        </span>
+                                      )}
+                                      {isGpBonus ? (
+                                        <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase">
+                                          Bonus GP
+                                        </span>
+                                      ) : sq.isBonus ? (
+                                        <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase">
+                                          Bonus
+                                        </span>
+                                      ) : (
+                                        <span className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px] font-bold uppercase">
+                                          Fija
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {!isGpBonus ? (
+                                      <label className="text-[11px] text-zinc-400 flex items-center gap-1">
+                                        Pts:
+                                        <input
+                                          type="number"
+                                          min="1"
+                                          value={sq.points}
+                                          onChange={(e) => {
+                                            const next = [...sprintExtraTemplate];
+                                            const targetIdx = next.findIndex(
+                                              (item) => item.id === sq.id
+                                            );
+                                            if (targetIdx !== -1) {
+                                              next[targetIdx] = {
+                                                ...next[targetIdx],
+                                                points: Number(e.target.value) || 1,
+                                              };
+                                              setSprintExtraTemplate(next);
+                                            }
+                                          }}
+                                          className="w-14 bg-[#0b0b0d] border border-zinc-700 rounded px-2 py-1 text-white"
+                                        />
+                                      </label>
+                                    ) : (
+                                      <span className="text-[11px] font-bold text-sky-300">
+                                        +{sq.points || 1} pts
+                                      </span>
+                                    )}
+
+                                    {isGpBonus && activeSprintRace && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          handleRemoveSprintRaceBonusQuestion(
+                                            activeSprintRace.id,
+                                            sq.id
+                                          )
+                                        }
+                                        className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
+                                        title="Eliminar bonus de este GP"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+
+                                    {!isGpBonus && sq.isBonus && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRemoveSprintBonusQuestion(sq.id)}
+                                        className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
+                                        title="Eliminar bonus de plantilla Sprint"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {activeSprintRace &&
+                                  (sq.type === 'approx_text' ||
+                                  (sq.type === 'approx' && !(sq.options && sq.options.length)) ? (
+                                    <input
+                                      type="text"
+                                      value={sprintResultsDraft[sq.id] ?? ''}
+                                      onChange={(e) =>
+                                        setSprintResultsDraft({
+                                          ...sprintResultsDraft,
+                                          [sq.id]: e.target.value,
+                                        })
+                                      }
+                                      placeholder="Resultado oficial Sprint"
+                                      className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                                    />
+                                  ) : (
+                                    <select
+                                      value={sprintResultsDraft[sq.id] ?? ''}
+                                      onChange={(e) =>
+                                        setSprintResultsDraft({
+                                          ...sprintResultsDraft,
+                                          [sq.id]: e.target.value,
+                                        })
+                                      }
+                                      className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-2.5 py-1.5 text-xs text-white"
+                                    >
+                                      <option value="">Sin definir</option>
+                                      {options.map((opt) => (
+                                        <option key={opt} value={opt}>
+                                          {opt}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  ))}
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="bg-[#141418] border border-dashed border-sky-400/60 rounded-xl p-4 space-y-3">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
+                              Sprint Bonus
+                            </span>
+                            <h4 className="text-xs font-black uppercase text-sky-300">
+                              Agregar pregunta bonus para{' '}
+                              {activeSprintRace ? activeSprintRace.name : 'la Carrera Sprint'}
+                            </h4>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                             <input
                               type="text"
-                              value={gpDraft.label}
-                              onChange={(e) =>
-                                setSprintRaceBonusDrafts((prev) => ({
-                                  ...prev,
-                                  [activeSprintRace.id]: {
-                                    ...gpDraft,
+                              value={activeSprintRace ? gpDraft.label : sprintBonusDraft.label}
+                              onChange={(e) => {
+                                if (activeSprintRace) {
+                                  setSprintRaceBonusDrafts((prev) => ({
+                                    ...prev,
+                                    [activeSprintRace.id]: {
+                                      ...gpDraft,
+                                      label: e.target.value,
+                                    },
+                                  }));
+                                } else {
+                                  setSprintBonusDraft({
+                                    ...sprintBonusDraft,
                                     label: e.target.value,
-                                  },
-                                }))
-                              }
-                              placeholder="Ej: ¿Quién hará la vuelta rápida en esta Sprint?"
+                                  });
+                                }
+                              }}
+                              placeholder="Ej: ¿Quién hará la vuelta rápida en la Sprint?"
                               className="sm:col-span-6 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                             />
                             <input
                               type="number"
                               min="1"
-                              value={gpDraft.points}
-                              onChange={(e) =>
-                                setSprintRaceBonusDrafts((prev) => ({
-                                  ...prev,
-                                  [activeSprintRace.id]: {
-                                    ...gpDraft,
-                                    points: Number(e.target.value),
-                                  },
-                                }))
-                              }
+                              value={activeSprintRace ? gpDraft.points : sprintBonusDraft.points}
+                              onChange={(e) => {
+                                const val = Number(e.target.value) || 1;
+                                if (activeSprintRace) {
+                                  setSprintRaceBonusDrafts((prev) => ({
+                                    ...prev,
+                                    [activeSprintRace.id]: {
+                                      ...gpDraft,
+                                      points: val,
+                                    },
+                                  }));
+                                } else {
+                                  setSprintBonusDraft({ ...sprintBonusDraft, points: val });
+                                }
+                              }}
                               placeholder="Pts"
                               className="sm:col-span-2 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                             />
                             <select
-                              value={gpDraft.answerType || 'text'}
-                              onChange={(e) =>
-                                setSprintRaceBonusDrafts((prev) => ({
-                                  ...prev,
-                                  [activeSprintRace.id]: {
-                                    ...gpDraft,
-                                    answerType: e.target.value,
-                                  },
-                                }))
+                              value={
+                                activeSprintRace
+                                  ? gpDraft.answerType || 'text'
+                                  : sprintBonusDraft.answerType || 'text'
                               }
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (activeSprintRace) {
+                                  setSprintRaceBonusDrafts((prev) => ({
+                                    ...prev,
+                                    [activeSprintRace.id]: {
+                                      ...gpDraft,
+                                      answerType: val,
+                                    },
+                                  }));
+                                } else {
+                                  setSprintBonusDraft({ ...sprintBonusDraft, answerType: val });
+                                }
+                              }}
                               className="sm:col-span-4 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs font-bold text-sky-300"
                             >
                               <option value="drivers">Lista de pilotos</option>
@@ -3419,583 +3594,87 @@ export default function App() {
                               <option value="text">Texto libre</option>
                             </select>
                           </div>
-                          <div className="flex flex-col sm:flex-row gap-2">
+
+                          <div className="flex flex-col sm:flex-row gap-2.5">
                             <input
                               type="text"
-                              value={gpDraft.optionsText}
-                              onChange={(e) =>
-                                setSprintRaceBonusDrafts((prev) => ({
-                                  ...prev,
-                                  [activeSprintRace.id]: {
-                                    ...gpDraft,
-                                    optionsText: e.target.value,
-                                  },
-                                }))
+                              value={
+                                activeSprintRace
+                                  ? gpDraft.optionsText
+                                  : sprintBonusDraft.optionsText
                               }
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (activeSprintRace) {
+                                  setSprintRaceBonusDrafts((prev) => ({
+                                    ...prev,
+                                    [activeSprintRace.id]: {
+                                      ...gpDraft,
+                                      optionsText: val,
+                                    },
+                                  }));
+                                } else {
+                                  setSprintBonusDraft({ ...sprintBonusDraft, optionsText: val });
+                                }
+                              }}
                               placeholder="Opciones opcionales separadas por coma (vacío = texto libre)"
                               className="flex-1 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                             />
                             <label className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#0b0b0d] border border-amber-400/60 text-xs font-bold text-amber-300 cursor-pointer whitespace-nowrap">
                               <input
                                 type="checkbox"
-                                checked={Boolean(gpDraft.isApprox)}
-                                onChange={(e) =>
-                                  setSprintRaceBonusDrafts((prev) => ({
-                                    ...prev,
-                                    [activeSprintRace.id]: {
-                                      ...gpDraft,
-                                      isApprox: e.target.checked,
-                                    },
-                                  }))
+                                checked={
+                                  activeSprintRace
+                                    ? Boolean(gpDraft.isApprox)
+                                    : Boolean(sprintBonusDraft.isApprox)
                                 }
+                                onChange={(e) => {
+                                  const checked = e.target.checked;
+                                  if (activeSprintRace) {
+                                    setSprintRaceBonusDrafts((prev) => ({
+                                      ...prev,
+                                      [activeSprintRace.id]: {
+                                        ...gpDraft,
+                                        isApprox: checked,
+                                      },
+                                    }));
+                                  } else {
+                                    setSprintBonusDraft({
+                                      ...sprintBonusDraft,
+                                      isApprox: checked,
+                                    });
+                                  }
+                                }}
                                 className="accent-amber-400"
                               />
                               Aproximación
                             </label>
                             <button
                               type="button"
-                              onClick={() => handleAddSprintRaceBonusQuestion(activeSprintRace.id)}
+                              onClick={() => {
+                                if (activeSprintRace) {
+                                  handleAddSprintRaceBonusQuestion(activeSprintRace.id);
+                                } else {
+                                  handleAddSprintBonusQuestion();
+                                }
+                              }}
                               className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-black flex items-center justify-center gap-1.5"
                             >
                               <Plus className="w-3.5 h-3.5" />
-                              Agregar Bonus GP
+                              Agregar Bonus Sprint
                             </button>
                           </div>
                         </div>
 
                         <button
                           type="button"
-                          onClick={handleSaveSprintRaceResults}
-                          className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-black"
+                          onClick={handleSaveUnifiedSprint}
+                          className="px-5 py-2.5 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
                         >
-                          Guardar Resultados Sprint de {activeSprintRace.name}
+                          Guardar Plantilla Sprint y Resultados
                         </button>
                       </div>
-                    );
-                  })()}
-                </div>
-
-                <div className="space-y-3 pt-2 border-t border-zinc-800">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
-                      Sprint
-                    </span>
-                    <h4 className="text-xs font-black uppercase text-sky-300">
-                      Preguntas de la Carrera Sprint
-                    </h4>
-                  </div>
-
-                  {sprintOnlyQuestions.map((sq, idx) => (
-                    <div
-                      key={sq.id}
-                      className={`flex flex-wrap items-center gap-3 bg-[#0b0b0d] rounded-lg p-3 ${
-                        sq.type === 'approx' || sq.type === 'approx_text'
-                          ? 'border-2 border-amber-400'
-                          : 'border border-sky-500/30'
-                      }`}
-                    >
-                      <input
-                        type="text"
-                        value={sq.label}
-                        onChange={(e) => {
-                          const next = [...sprintExtraTemplate];
-                          next[idx] = { ...next[idx], label: e.target.value };
-                          setSprintExtraTemplate(next);
-                        }}
-                        className="flex-1 min-w-[200px] bg-[#141418] border border-zinc-700 rounded px-3 py-1.5 text-sm text-white"
-                      />
-                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-sky-400/20 text-sky-300 border border-sky-500/40">
-                        {sq.type === 'approx_text'
-                          ? 'Aprox. texto libre'
-                          : sq.type === 'approx'
-                          ? 'Aproximación'
-                          : sq.type === 'choice'
-                          ? (sq.options || []).join(' / ') || 'Opción'
-                          : 'Pilotos'}
-                      </span>
-                      <input
-                        type="number"
-                        value={sq.points}
-                        onChange={(e) => {
-                          const next = [...sprintExtraTemplate];
-                          next[idx] = { ...next[idx], points: Number(e.target.value) };
-                          setSprintExtraTemplate(next);
-                        }}
-                        className="w-20 bg-[#141418] border border-zinc-700 rounded px-2.5 py-1.5 text-sm text-white"
-                      />
-                      {sq.isBonus && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSprintBonusQuestion(sq.id)}
-                          className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
-                          title="Eliminar bonus Sprint"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-
-                <div className="bg-[#0b0b0d] border border-dashed border-sky-400/60 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
-                      Sprint Bonus
-                    </span>
-                    <h4 className="text-xs font-black uppercase text-sky-300">
-                      Agregar pregunta extra (Bonus) de la Sprint
-                    </h4>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                    <input
-                      type="text"
-                      value={sprintBonusDraft.label}
-                      onChange={(e) =>
-                        setSprintBonusDraft({ ...sprintBonusDraft, label: e.target.value })
-                      }
-                      placeholder="Ej: ¿Quién hará la vuelta rápida en la Sprint?"
-                      className="sm:col-span-6 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    />
-                    <input
-                      type="number"
-                      min="1"
-                      value={sprintBonusDraft.points}
-                      onChange={(e) =>
-                        setSprintBonusDraft({
-                          ...sprintBonusDraft,
-                          points: Number(e.target.value),
-                        })
-                      }
-                      placeholder="Pts"
-                      className="sm:col-span-2 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    />
-                    <select
-                      value={sprintBonusDraft.answerType || 'text'}
-                      onChange={(e) =>
-                        setSprintBonusDraft({ ...sprintBonusDraft, answerType: e.target.value })
-                      }
-                      className="sm:col-span-4 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs font-bold text-sky-300"
-                    >
-                      <option value="drivers">Lista de pilotos</option>
-                      <option value="teams">Lista de equipos</option>
-                      <option value="numbers_1_22">Lista de números (1 al 22)</option>
-                      <option value="text">Texto libre</option>
-                    </select>
-                  </div>
-                  <div className="flex flex-col sm:flex-row gap-2.5">
-                    <input
-                      type="text"
-                      value={sprintBonusDraft.optionsText}
-                      onChange={(e) =>
-                        setSprintBonusDraft({ ...sprintBonusDraft, optionsText: e.target.value })
-                      }
-                      placeholder="Opciones opcionales separadas por coma (vacío = texto libre)"
-                      className="flex-1 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    />
-                    <label className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#141418] border border-amber-400/60 text-xs font-bold text-amber-300 cursor-pointer whitespace-nowrap">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(sprintBonusDraft.isApprox)}
-                        onChange={(e) =>
-                          setSprintBonusDraft({
-                            ...sprintBonusDraft,
-                            isApprox: e.target.checked,
-                          })
-                        }
-                        className="accent-amber-400"
-                      />
-                      Aproximación
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handleAddSprintBonusQuestion}
-                      className="px-4 py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-zinc-950 text-xs font-black flex items-center justify-center gap-1.5"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Agregar Bonus Sprint
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  onClick={handleSaveSprintTemplate}
-                  className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
-                >
-                  Guardar Plantilla Sprint
-                </button>
-              </div>
-            )}
-
-            {adminSubTab === 'preseason' && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-black uppercase text-amber-400">
-                      Plantilla Exclusiva de Pretemporada
-                    </h3>
-                    <p className="text-xs text-zinc-400">
-                      Estas preguntas aplican solo al prode de pretemporada y no suman a la tabla de carreras.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleTogglePreseasonLock}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                        preseasonConfig.locked
-                          ? 'bg-red-900 text-red-200'
-                          : 'bg-emerald-900 text-emerald-200'
-                      }`}
-                    >
-                      {preseasonConfig.locked ? 'Bloqueada (oculta)' : 'Abierta'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleTogglePreseasonFinished}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-black border transition ${
-                        preseasonConfig.finished
-                          ? 'bg-white text-zinc-950 border-white'
-                          : 'bg-zinc-900 text-white border-zinc-600 hover:bg-white hover:text-zinc-950'
-                      }`}
-                    >
-                      Terminado
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  {preseasonTemplate.map((q, idx) => (
-                    <div
-                      key={q.id}
-                      className="flex flex-wrap items-center gap-3 bg-[#0b0b0d] border border-zinc-800 rounded-lg p-3"
-                    >
-                      <input
-                        type="text"
-                        value={q.label}
-                        onChange={(e) => {
-                          const next = [...preseasonTemplate];
-                          next[idx] = { ...next[idx], label: e.target.value };
-                          setPreseasonTemplate(next);
-                        }}
-                        className="flex-1 min-w-[200px] bg-[#141418] border border-zinc-700 rounded px-3 py-1.5 text-sm text-white"
-                      />
-                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 border border-amber-500/40">
-                        {q.type === 'driver'
-                          ? 'Pilotos'
-                          : q.type === 'team'
-                          ? 'Equipos'
-                          : q.type === 'choice'
-                          ? (q.options || []).join(' / ') || 'Opción'
-                          : 'Texto'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handleRemovePreseasonQuestion(q.id)}
-                        className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
-                        title="Eliminar pregunta"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="bg-[#0b0b0d] border border-dashed border-amber-500/50 rounded-xl p-4 space-y-3">
-                  <h4 className="text-xs font-black uppercase text-amber-400">
-                    Agregar pregunta de Pretemporada
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                    <input
-                      type="text"
-                      value={newPreseasonQuestion.label}
-                      onChange={(e) =>
-                        setNewPreseasonQuestion({ ...newPreseasonQuestion, label: e.target.value })
-                      }
-                      placeholder="Ej: ¿Quién será el rookie del año?"
-                      className="sm:col-span-6 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    />
-                    <select
-                      value={newPreseasonQuestion.type}
-                      onChange={(e) =>
-                        setNewPreseasonQuestion({ ...newPreseasonQuestion, type: e.target.value })
-                      }
-                      className="sm:col-span-3 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    >
-                      <option value="text">Texto libre</option>
-                      <option value="choice">Opciones</option>
-                      <option value="driver">Lista de Pilotos</option>
-                      <option value="team">Lista de Equipos</option>
-                    </select>
-                    <input
-                      type="text"
-                      value={newPreseasonQuestion.optionsText}
-                      onChange={(e) =>
-                        setNewPreseasonQuestion({
-                          ...newPreseasonQuestion,
-                          optionsText: e.target.value,
-                        })
-                      }
-                      placeholder="Opciones (coma)"
-                      className="sm:col-span-3 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleAddPreseasonQuestion}
-                    className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    Agregar Pregunta
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleSavePreseasonTemplate}
-                  className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
-                >
-                  Guardar Plantilla Pretemporada
-                </button>
-              </div>
-            )}
-
-            {adminSubTab === 'submissions' && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0b0b0d] border border-zinc-800 rounded-xl p-4">
-                  <div>
-                    <h3 className="text-sm font-black uppercase text-amber-400">
-                      Registro de Envíos por Carrera
-                    </h3>
-                    <p className="text-xs text-zinc-400">
-                      Orden cronológico del primero al último. Tocá a una persona para ver qué respondió.
-                    </p>
-                  </div>
-                  <select
-                    value={submissionsRaceId}
-                    onChange={(e) => setSubmissionsRaceId(e.target.value)}
-                    className="bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white min-w-[240px]"
-                  >
-                    <option value="preseason">Pretemporada (antes de Bahréin)</option>
-                    {races.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        R{Number(r.round) || 1} • {r.name} ({formatDateDDMMAA(r.date)})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {(() => {
-                  const isPreseason = submissionsRaceId === 'preseason';
-                  const activeRace = isPreseason
-                    ? null
-                    : races.find((r) => r.id === submissionsRaceId) || null;
-                  const sourceRows = isPreseason
-                    ? preseasonPicks
-                    : picks.filter((p) => p.raceId === submissionsRaceId);
-
-                  const orderedRows = sourceRows
-                    .map((p) => {
-                      const meta = usersMeta.find((u) => u.id === p.userId);
-                      const sentAt = Number(p.sentAt || p.updatedAt || 0);
-                      const key = p.id || p.userId;
-                      return {
-                        raw: p,
-                        key,
-                        nickname:
-                          meta?.nickname ||
-                          p.email?.split('@')[0] ||
-                          `Jugador ${(p.userId || '').slice(0, 5)}`,
-                        email: p.email || meta?.email || '-',
-                        submissionsCount: Number(p.submissionsCount) || 1,
-                        sentAt,
-                      };
-                    })
-                    .sort((a, b) => (a.sentAt || Infinity) - (b.sentAt || Infinity));
-
-                  const selectedRow =
-                    orderedRows.find((r) => r.key === selectedSubmissionKey) || null;
-
-                  const raceQuestions = activeRace
-                    ? mergeWithDefaultQuestions(activeRace.questions, DEFAULT_QUESTIONS)
-                    : [];
-
-                  return (
-                    <div className="space-y-4">
-                      <div className="overflow-x-auto bg-[#0b0b0d] border border-zinc-800 rounded-xl p-3">
-                        <table className="w-full text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="border-b border-zinc-800 text-zinc-400 uppercase">
-                              <th className="py-2 pr-3">#</th>
-                              <th className="py-2 px-3">Jugador</th>
-                              <th className="py-2 px-3">Email</th>
-                              <th className="py-2 px-3">Envíos</th>
-                              <th className="py-2 px-3 text-right">Día y hora</th>
-                              <th className="py-2 pl-2 text-right">Acción</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {orderedRows.map((row, idx) => {
-                              const isSelected = row.key === selectedSubmissionKey;
-                              return (
-                                <tr
-                                  key={row.key}
-                                  onClick={() =>
-                                    setSelectedSubmissionKey(isSelected ? '' : row.key)
-                                  }
-                                  className={`border-b border-zinc-800/60 cursor-pointer transition ${
-                                    isSelected ? 'bg-amber-500/15' : 'hover:bg-zinc-900/70'
-                                  }`}
-                                >
-                                  <td className="py-2.5 pr-3 font-black text-amber-400">
-                                    {idx + 1}
-                                  </td>
-                                  <td className="py-2.5 px-3 font-bold text-white">
-                                    {row.nickname}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-zinc-400">{row.email}</td>
-                                  <td className="py-2.5 px-3 text-zinc-300">
-                                    {row.submissionsCount}
-                                  </td>
-                                  <td className="py-2.5 px-3 text-right font-semibold text-emerald-300">
-                                    {formatTimestamp(row.sentAt)}
-                                  </td>
-                                  <td
-                                    className="py-2.5 pl-2 text-right"
-                                    onClick={(e) => e.stopPropagation()}
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setDeleteConfirmTarget({
-                                          kind: isPreseason ? 'preseason' : 'race',
-                                          raceId: isPreseason ? '' : submissionsRaceId,
-                                          userId: row.raw.userId,
-                                          docId: row.raw.id || row.raw.userId,
-                                          key: row.key,
-                                          nickname: row.nickname,
-                                          raceName: isPreseason
-                                            ? 'Pretemporada'
-                                            : activeRace?.name || 'Carrera',
-                                        })
-                                      }
-                                      className="px-2.5 py-1 rounded bg-zinc-900 hover:bg-red-900 border border-red-700/60 text-red-300 text-[11px] font-bold inline-flex items-center gap-1"
-                                    >
-                                      <Trash2 className="w-3 h-3" />
-                                      Borrar
-                                    </button>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                            {orderedRows.length === 0 && (
-                              <tr>
-                                <td colSpan={6} className="py-6 text-center text-zinc-500">
-                                  {isPreseason
-                                    ? 'Todavía no hay envíos de pretemporada.'
-                                    : 'Todavía no hay envíos para esta carrera.'}
-                                </td>
-                              </tr>
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      {selectedRow && (
-                        <div className="bg-[#0b0b0d] border border-amber-500/50 rounded-xl p-4 space-y-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
-                            <div>
-                              <h4 className="text-sm font-black uppercase text-white">
-                                Respuestas de {selectedRow.nickname}
-                              </h4>
-                              <p className="text-xs text-zinc-400">
-                                Enviado: {formatTimestamp(selectedRow.sentAt)} • Envíos:{' '}
-                                {selectedRow.submissionsCount}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedSubmissionKey('')}
-                              className="px-3 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200"
-                            >
-                              Cerrar
-                            </button>
-                          </div>
-
-                          {isPreseason ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                              {preseasonTemplate.map((q) => {
-                                const ans =
-                                  selectedRow.raw?.answers?.[q.id] ??
-                                  selectedRow.raw?.[q.id] ??
-                                  '—';
-                                return (
-                                  <div
-                                    key={q.id}
-                                    className="bg-[#141418] border border-zinc-800 rounded-lg p-3 space-y-1"
-                                  >
-                                    <div className="text-[11px] text-zinc-400">{q.label}</div>
-                                    <div className="text-xs font-bold text-white">{ans || '—'}</div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <div className="space-y-4">
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                {raceQuestions.map((q) => {
-                                  const ans = selectedRow.raw?.answers?.[q.id] ?? '—';
-                                  const official = activeRace?.results?.[q.id];
-                                  const isHit =
-                                    official !== undefined &&
-                                    official !== '' &&
-                                    ans === official;
-                                  return (
-                                    <div
-                                      key={q.id}
-                                      className={`bg-[#141418] border rounded-lg p-3 space-y-1 ${
-                                        isHit ? 'border-emerald-500/70' : 'border-zinc-800'
-                                      }`}
-                                    >
-                                      <div className="text-[11px] text-zinc-400">{q.label}</div>
-                                      <div className="text-xs font-bold text-white">
-                                        {ans || '—'}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-
-                              {activeRace?.hasSprint && (
-                                <div className="space-y-2 pt-2 border-t border-zinc-800">
-                                  <div className="text-xs font-black uppercase text-sky-300">
-                                    Respuestas Sprint
-                                  </div>
-                                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                                    {sprintOnlyQuestions.map((sq) => {
-                                      const ans =
-                                        selectedRow.raw?.sprintAnswers?.[sq.id] ?? '—';
-                                      return (
-                                        <div
-                                          key={sq.id}
-                                          className="bg-[#141418] border border-sky-500/30 rounded-lg p-3 space-y-1"
-                                        >
-                                          <div className="text-[11px] text-zinc-400">
-                                            {sq.label}
-                                          </div>
-                                          <div className="text-xs font-bold text-sky-200">
-                                            {ans || '—'}
-                                          </div>
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                    </>
                   );
                 })()}
               </div>
