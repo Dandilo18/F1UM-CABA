@@ -338,19 +338,12 @@ const parseLocalDate = (iso) => {
 
 const formatDaySpanish = (date) => `${date.getDate()} de ${SPANISH_MONTHS[date.getMonth()]}`;
 
-const getDatesInRange = (startIso, endIso) => {
-  const start = parseLocalDate(startIso);
-  const end = parseLocalDate(endIso || startIso);
-  if (!start || !end) return [];
-  const from = start <= end ? start : end;
-  const to = start <= end ? end : start;
-  const days = [];
-  const cursor = new Date(from);
-  while (cursor <= to && days.length < 14) {
-    days.push(formatDaySpanish(cursor));
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return days;
+const formatDateDDMMAA = (iso) => {
+  if (!iso || typeof iso !== 'string') return '';
+  const parts = iso.split('-');
+  if (parts.length !== 3) return iso;
+  const [year, month, day] = parts;
+  return `${day}/${month}/${year.slice(-2)}`;
 };
 
 const buildWeekendLabel = (startIso, endIso) => {
@@ -1852,7 +1845,7 @@ export default function App() {
                 >
                   {races.map((r) => (
                     <option key={r.id} value={r.id}>
-                      R{r.round} • {r.name} ({r.date})
+                      R{r.round} • {r.name} ({formatDateDDMMAA(r.date)})
                     </option>
                   ))}
                 </select>
