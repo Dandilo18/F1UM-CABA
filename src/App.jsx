@@ -582,6 +582,11 @@ function AnswersTable({ questions, picks, usersMeta }) {
   );
 }
 
+const sameAnswers = (a = {}, b = {}) =>
+  Array.from(new Set([...Object.keys(a), ...Object.keys(b)])).every(
+    (key) => String(a[key] ?? '') === String(b[key] ?? '')
+  );
+
 const calculateRaceScore = (race, answers = {}, sprintAnswers = {}, sprintTemplate = []) => {
   if (!race) return 0;
   let total = 0;
@@ -1161,7 +1166,12 @@ function App() {
           email: (user.email || '').toLowerCase(),
           answers: pickDraft,
           sprintAnswers: sprintDraft,
-          sentAt: now,
+          sentAt:
+            existingPick?.sentAt &&
+            sameAnswers(existingPick.answers, pickDraft) &&
+            sameAnswers(existingPick.sprintAnswers, sprintDraft)
+              ? existingPick.sentAt
+              : now,
           updatedAt: now,
           submissionsCount: (Number(existingPick?.submissionsCount) || 0) + 1,
         }
@@ -1210,7 +1220,10 @@ function App() {
           championDriver: preseasonDraft.championDriver || '',
           championTeam: preseasonDraft.championTeam || '',
           biggestSurprise: preseasonDraft.biggestSurprise || '',
-          sentAt: now,
+          sentAt:
+            existingPre?.sentAt && sameAnswers(existingPre.answers, preseasonDraft)
+              ? existingPre.sentAt
+              : now,
           updatedAt: now,
           submissionsCount: (Number(existingPre?.submissionsCount) || 0) + 1,
         }
@@ -2321,27 +2334,6 @@ function App() {
                       <Save className="w-4 h-4" />
                       Guardar Prode
                     </button>
-                    {picks.some((p) => p.raceId === selectedRace.id && p.userId === user.uid) && (
-                      <button
-                        type="button"
-                        disabled={selectedRace.locked}
-                        onClick={() =>
-                          setDeleteConfirmTarget({
-                            kind: 'race',
-                            raceId: selectedRace.id,
-                            userId: user.uid,
-                            docId: `${user.uid}_${selectedRace.id}`,
-                            key: `${user.uid}_${selectedRace.id}`,
-                            nickname: currentUserMeta?.nickname || 'tu prode',
-                            raceName: selectedRace.name,
-                          })
-                        }
-                        className="px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-red-950 border border-red-700/60 disabled:opacity-50 text-red-300 text-xs font-bold flex items-center gap-1.5"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        Borrar mi prode
-                      </button>
-                    )}
                   </div>
                 )}
               </form>
