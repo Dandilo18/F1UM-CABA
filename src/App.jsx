@@ -587,6 +587,37 @@ const sameAnswers = (a = {}, b = {}) =>
     (key) => String(a[key] ?? '') === String(b[key] ?? '')
   );
 
+// ============================================================================
+// FONDOS (las imágenes van en la carpeta public del proyecto)
+// ============================================================================
+const FONDO_LOGIN = '/fondo-login.png';
+// Rotan en cada inicio de sesión. Si el archivo no existe, se ve el rojo F1.
+const FONDOS_APP = ['/fondo-1.jpg', '/fondo-2.jpg', '/fondo-3.jpg'];
+
+const readBackgroundIndex = () => {
+  try {
+    return Number(localStorage.getItem('f1um-fondo')) || 0;
+  } catch {
+    return 0;
+  }
+};
+
+const nextBackground = () => {
+  try {
+    localStorage.setItem('f1um-fondo', String(readBackgroundIndex() + 1));
+  } catch {
+    // sin almacenamiento, queda el mismo fondo
+  }
+};
+
+const buildBackground = (image, darkness) => ({
+  backgroundColor: '#E10600',
+  backgroundImage: `linear-gradient(rgba(0,0,0,${darkness}), rgba(0,0,0,${darkness})), url("${image}")`,
+  backgroundSize: 'cover',
+  backgroundPosition: 'center top',
+  backgroundAttachment: 'fixed',
+});
+
 const calculateRaceScore = (race, answers = {}, sprintAnswers = {}, sprintTemplate = []) => {
   if (!race) return 0;
   let total = 0;
@@ -719,6 +750,16 @@ function App() {
 
   useEffect(() => {
     document.title = 'F1UM CABA';
+
+    // Ícono de la pestaña: el mismo logo del encabezado
+    let icon = document.querySelector("link[rel~='icon']");
+    if (!icon) {
+      icon = document.createElement('link');
+      icon.rel = 'icon';
+      document.head.appendChild(icon);
+    }
+    icon.type = 'image/jpeg';
+    icon.href = '/f1-logo.jpg';
   }, []);
 
   useEffect(() => {
@@ -1032,8 +1073,10 @@ function App() {
     try {
       const cleanEmail = emailInput.trim().toLowerCase();
       if (authMode === 'login') {
+        nextBackground();
         await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
       } else {
+        nextBackground();
         const cred = await createUserWithEmailAndPassword(auth, cleanEmail, passwordInput);
         const uid = cred.user.uid;
         const nickname =
@@ -1808,7 +1851,10 @@ function App() {
 
   if (!user || user.isAnonymous) {
     return (
-      <div className="min-h-screen bg-[#0b0b0d] text-zinc-100 flex items-center justify-center p-4">
+      <div
+        className="min-h-screen text-zinc-100 flex items-center justify-center p-4"
+        style={buildBackground(FONDO_LOGIN, 0.55)}
+      >
         <div className="w-full max-w-md bg-[#141418] border border-zinc-800 border-t-4 border-t-[#E10600] rounded-xl p-6 space-y-5">
           <div className="flex items-center gap-3">
             <F1BrandLogo />
@@ -1963,7 +2009,10 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0b0b0d] text-zinc-100 flex flex-col">
+    <div
+      className="min-h-screen text-zinc-100 flex flex-col"
+      style={buildBackground(FONDOS_APP[readBackgroundIndex() % FONDOS_APP.length], 0.45)}
+    >
       <header className="sticky top-0 z-30 bg-[#0b0b0d]/95 backdrop-blur border-b-2 border-[#E10600]">
         <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -1973,7 +2022,7 @@ function App() {
                 F1UM CABA
               </h1>
               <p className="text-[11px] text-zinc-400">
-                Temporada 2027 • Telemetría & Prode
+                Temporada 2027
               </p>
             </div>
           </div>
