@@ -359,6 +359,21 @@ const buildWeekendLabel = (startIso, endIso) => {
   return `${formatDaySpanish(from)} al ${formatDaySpanish(to)}`;
 };
 
+const getDatesInRange = (startIso, endIso) => {
+  const start = parseLocalDate(startIso);
+  const end = parseLocalDate(endIso || startIso);
+  if (!start) return [];
+  const from = start <= (end || start) ? start : end;
+  const to = start <= (end || start) ? end || start : start;
+  const days = [];
+  const cursor = new Date(from);
+  while (cursor <= to && days.length < 14) {
+    days.push(formatDaySpanish(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return days;
+};
+
 function F1BrandLogo() {
   const [imgError, setImgError] = useState(false);
 
