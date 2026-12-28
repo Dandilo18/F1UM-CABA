@@ -539,13 +539,13 @@ export default function App() {
   const [bonusDraft, setBonusDraft] = useState({
     label: '',
     points: 1,
-    isApprox: false,
+    answerType: 'text',
     optionsText: '',
   });
   const [sprintBonusDraft, setSprintBonusDraft] = useState({
     label: '',
     points: 1,
-    isApprox: false,
+    answerType: 'text',
     optionsText: '',
   });
   const [adminToast, setAdminToast] = useState('');
@@ -1326,20 +1326,38 @@ export default function App() {
       notifyAdmin('Escribí el texto de la pregunta bonus.');
       return;
     }
-    const options = (bonusDraft.optionsText || '')
+    const answerType = bonusDraft.answerType || 'text';
+    const customOptions = (bonusDraft.optionsText || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+
+    let type = 'choice';
+    let options = customOptions;
+    if (answerType === 'drivers') {
+      type = 'driver';
+      options = DRIVERS_2027;
+    } else if (answerType === 'teams') {
+      type = 'team';
+      options = TEAMS_2027;
+    } else if (answerType === 'numbers_1_22') {
+      type = 'approx';
+      options = NUMBERS_1_TO_22;
+    } else if (answerType === 'text') {
+      type = customOptions.length ? 'choice' : 'approx_text';
+      options = customOptions;
+    }
+
     const newQ = {
       id: `bonus_${Date.now()}`,
       label: cleanLabel,
-      type: bonusDraft.isApprox ? 'approx' : 'choice',
+      type,
       points: Number(bonusDraft.points) || 1,
       options,
       isBonus: true,
     };
     setQuestionsDraft((prev) => [...prev, newQ]);
-    setBonusDraft({ label: '', points: 1, isApprox: false, optionsText: '' });
+    setBonusDraft({ label: '', points: 1, answerType: 'text', optionsText: '' });
     notifyAdmin('Pregunta bonus agregada. Tocá "Guardar Resultados y Puntajes" para confirmar.');
   };
 
@@ -1353,26 +1371,38 @@ export default function App() {
       notifyAdmin('Escribí el texto de la pregunta bonus de la Sprint.');
       return;
     }
-    const options = (sprintBonusDraft.optionsText || '')
+    const answerType = sprintBonusDraft.answerType || 'text';
+    const customOptions = (sprintBonusDraft.optionsText || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+
+    let type = 'choice';
+    let options = customOptions;
+    if (answerType === 'drivers') {
+      type = 'driver';
+      options = DRIVERS_2027;
+    } else if (answerType === 'teams') {
+      type = 'team';
+      options = TEAMS_2027;
+    } else if (answerType === 'numbers_1_22') {
+      type = 'approx';
+      options = NUMBERS_1_TO_22;
+    } else if (answerType === 'text') {
+      type = customOptions.length ? 'choice' : 'approx_text';
+      options = customOptions;
+    }
+
     const newQ = {
       id: `sprint_bonus_${Date.now()}`,
       label: cleanLabel,
-      type: sprintBonusDraft.isApprox
-        ? options.length
-          ? 'approx'
-          : 'approx_text'
-        : options.length
-        ? 'choice'
-        : 'approx_text',
+      type,
       points: Number(sprintBonusDraft.points) || 1,
       options,
       isBonus: true,
     };
     setSprintExtraTemplate((prev) => [...prev, newQ]);
-    setSprintBonusDraft({ label: '', points: 1, isApprox: false, optionsText: '' });
+    setSprintBonusDraft({ label: '', points: 1, answerType: 'text', optionsText: '' });
     notifyAdmin('Bonus de Sprint agregado. Tocá "Guardar Plantilla Sprint" para confirmar.');
   };
 
@@ -1385,7 +1415,7 @@ export default function App() {
     const draft = sprintRaceBonusDrafts[raceId] || {
       label: '',
       points: 1,
-      isApprox: false,
+      answerType: 'text',
       optionsText: '',
     };
     const cleanLabel = (draft.label || '').trim();
@@ -1393,20 +1423,32 @@ export default function App() {
       notifyAdmin('Escribí el texto de la pregunta bonus para ese GP Sprint.');
       return;
     }
-    const options = (draft.optionsText || '')
+    const answerType = draft.answerType || 'text';
+    const customOptions = (draft.optionsText || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+
+    let type = 'choice';
+    let options = customOptions;
+    if (answerType === 'drivers') {
+      type = 'driver';
+      options = DRIVERS_2027;
+    } else if (answerType === 'teams') {
+      type = 'team';
+      options = TEAMS_2027;
+    } else if (answerType === 'numbers_1_22') {
+      type = 'approx';
+      options = NUMBERS_1_TO_22;
+    } else if (answerType === 'text') {
+      type = customOptions.length ? 'choice' : 'approx_text';
+      options = customOptions;
+    }
+
     const newQ = {
       id: `sprint_gp_bonus_${raceId}_${Date.now()}`,
       label: cleanLabel,
-      type: draft.isApprox
-        ? options.length
-          ? 'approx'
-          : 'approx_text'
-        : options.length
-        ? 'choice'
-        : 'approx_text',
+      type,
       points: Number(draft.points) || 1,
       options,
       isBonus: true,
@@ -1423,7 +1465,7 @@ export default function App() {
       .then(() => {
         setSprintRaceBonusDrafts((prev) => ({
           ...prev,
-          [raceId]: { label: '', points: 1, isApprox: false, optionsText: '' },
+          [raceId]: { label: '', points: 1, answerType: 'text', optionsText: '' },
         }));
         notifyAdmin('Bonus agregado al GP Sprint seleccionado.');
       })
@@ -3103,17 +3145,18 @@ export default function App() {
                       placeholder="Pts"
                       className="sm:col-span-2 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                     />
-                    <label className="sm:col-span-4 flex items-center gap-2 text-xs font-bold text-amber-300 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={bonusDraft.isApprox}
-                        onChange={(e) =>
-                          setBonusDraft({ ...bonusDraft, isApprox: e.target.checked })
-                        }
-                        className="accent-amber-400"
-                      />
-                      ¿Es de aproximación?
-                    </label>
+                    <select
+                      value={bonusDraft.answerType || 'text'}
+                      onChange={(e) =>
+                        setBonusDraft({ ...bonusDraft, answerType: e.target.value })
+                      }
+                      className="sm:col-span-4 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs font-bold text-amber-300"
+                    >
+                      <option value="drivers">Lista de pilotos</option>
+                      <option value="teams">Lista de equipos</option>
+                      <option value="numbers_1_22">Lista de números (1 al 22)</option>
+                      <option value="text">Texto libre</option>
+                    </select>
                   </div>
                   <div className="flex flex-col sm:flex-row gap-2.5">
                     <input
@@ -3122,7 +3165,7 @@ export default function App() {
                       onChange={(e) =>
                         setBonusDraft({ ...bonusDraft, optionsText: e.target.value })
                       }
-                      placeholder="Opciones separadas por coma (Ej: Sí, No  o  1, 2, 3, 4)"
+                      placeholder="Opciones opcionales separadas por coma (solo si querés lista cerrada en texto libre)"
                       className="flex-1 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                     />
                     <button
@@ -3198,7 +3241,7 @@ export default function App() {
                     const gpDraft = sprintRaceBonusDrafts[activeSprintRace.id] || {
                       label: '',
                       points: 1,
-                      isApprox: false,
+                      answerType: 'text',
                       optionsText: '',
                     };
                     const allSprintQuestionsForRace = [
@@ -3321,23 +3364,24 @@ export default function App() {
                               placeholder="Pts"
                               className="sm:col-span-2 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                             />
-                            <label className="sm:col-span-4 flex items-center gap-2 text-xs font-bold text-amber-300 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={Boolean(gpDraft.isApprox)}
-                                onChange={(e) =>
-                                  setSprintRaceBonusDrafts((prev) => ({
-                                    ...prev,
-                                    [activeSprintRace.id]: {
-                                      ...gpDraft,
-                                      isApprox: e.target.checked,
-                                    },
-                                  }))
-                                }
-                                className="accent-amber-400"
-                              />
-                              ¿Es de aproximación?
-                            </label>
+                            <select
+                              value={gpDraft.answerType || 'text'}
+                              onChange={(e) =>
+                                setSprintRaceBonusDrafts((prev) => ({
+                                  ...prev,
+                                  [activeSprintRace.id]: {
+                                    ...gpDraft,
+                                    answerType: e.target.value,
+                                  },
+                                }))
+                              }
+                              className="sm:col-span-4 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs font-bold text-sky-300"
+                            >
+                              <option value="drivers">Lista de pilotos</option>
+                              <option value="teams">Lista de equipos</option>
+                              <option value="numbers_1_22">Lista de números (1 al 22)</option>
+                              <option value="text">Texto libre</option>
+                            </select>
                           </div>
                           <div className="flex flex-col sm:flex-row gap-2">
                             <input
@@ -3352,7 +3396,7 @@ export default function App() {
                                   },
                                 }))
                               }
-                              placeholder="Opciones separadas por coma (vacío = texto libre)"
+                              placeholder="Opciones opcionales separadas por coma (vacío = texto libre)"
                               className="flex-1 bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                             />
                             <button
@@ -3472,17 +3516,18 @@ export default function App() {
                       placeholder="Pts"
                       className="sm:col-span-2 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                     />
-                    <label className="sm:col-span-4 flex items-center gap-2 text-xs font-bold text-amber-300 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={sprintBonusDraft.isApprox}
-                        onChange={(e) =>
-                          setSprintBonusDraft({ ...sprintBonusDraft, isApprox: e.target.checked })
-                        }
-                        className="accent-amber-400"
-                      />
-                      ¿Es de aproximación?
-                    </label>
+                    <select
+                      value={sprintBonusDraft.answerType || 'text'}
+                      onChange={(e) =>
+                        setSprintBonusDraft({ ...sprintBonusDraft, answerType: e.target.value })
+                      }
+                      className="sm:col-span-4 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs font-bold text-sky-300"
+                    >
+                      <option value="drivers">Lista de pilotos</option>
+                      <option value="teams">Lista de equipos</option>
+                      <option value="numbers_1_22">Lista de números (1 al 22)</option>
+                      <option value="text">Texto libre</option>
+                    </select>
                   </div>
                   <div className="flex flex-col sm:flex-row gap-2.5">
                     <input
@@ -3491,7 +3536,7 @@ export default function App() {
                       onChange={(e) =>
                         setSprintBonusDraft({ ...sprintBonusDraft, optionsText: e.target.value })
                       }
-                      placeholder="Opciones separadas por coma (vacío = texto libre)"
+                      placeholder="Opciones opcionales separadas por coma (vacío = texto libre)"
                       className="flex-1 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
                     />
                     <button
