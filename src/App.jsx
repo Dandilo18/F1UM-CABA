@@ -571,13 +571,13 @@ export default function App() {
   );
 
   // Solo preguntas propias de Sprint (sin mezclar las de Plantilla Carrera)
-  const sprintOnlyQuestions = useMemo(
-    () => mergeWithDefaultQuestions(sprintExtraTemplate, DEFAULT_SPRINT_EXTRA_QUESTIONS),
-    [sprintExtraTemplate]
-  );
-
-  useEffect(() => {
-    document.title = 'F1UM CABA';
+  const sprintOnlyQuestions = useMemo(() => {
+    const base = mergeWithDefaultQuestions(sprintExtraTemplate, DEFAULT_SPRINT_EXTRA_QUESTIONS);
+    const gpBonus = Array.isArray(selectedRace?.sprintQuestions)
+      ? selectedRace.sprintQuestions
+      : [];
+    return [...base, ...gpBonus];
+  }, [sprintExtraTemplate, selectedRace]);
   }, []);
 
   useEffect(() => {
@@ -3277,7 +3277,12 @@ export default function App() {
                       if (activeSprintRace) {
                         await setDoc(
                           doc(db, 'artifacts', appId, 'public', 'data', 'races', activeSprintRace.id),
-                          { sprintResults: sprintResultsDraft },
+                          {
+                            sprintResults: sprintResultsDraft,
+                            sprintQuestions: Array.isArray(activeSprintRace.sprintQuestions)
+                              ? activeSprintRace.sprintQuestions
+                              : [],
+                          },
                           { merge: true }
                         );
                       }
