@@ -684,6 +684,251 @@ const calculateRaceScore = (race, answers = {}, sprintAnswers = {}, sprintTempla
   return total;
 };
 
+// ============================================================================
+// CAMPEONATO REAL (datos de la API gratuita Jolpica-F1)
+// ============================================================================
+const F1_API = 'https://api.jolpi.ca/ergast/f1';
+const CHAMPIONSHIP_SEASON = 2027;
+const championshipCache = {};
+
+const fetchStandings = async (season) => {
+  const cached = championshipCache[season];
+  if (cached && Date.now() - cached.time < 10 * 60 * 1000) return cached.data;
+
+  const get = async (kind) => {
+    const res = await fetch(`${F1_API}/${season}/${kind}.json?limit=100`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    return json.MRData.StandingsTable.StandingsLists[0];
+  };
+
+  const [drivers, teams] = await Promise.all([
+    get('driverstandings'),
+    get('constructorstandings'),
+  ]);
+  const data = {
+    season,
+    round: drivers?.round,
+    drivers: drivers?.DriverStandings || [],
+    teams: teams?.ConstructorStandings || [],
+  };
+  championshipCache[season] = { time: Date.now(), data };
+  return data;
+};
+
+// Colores de cada escudería
+const TEAM_COLORS = {
+  Mercedes: '#27F4D2',
+  Ferrari: '#E8002D',
+  'Red Bull': '#3671C6',
+  McLaren: '#FF8000',
+  'Racing Bulls': '#6692FF',
+  Alpine: '#00A1E8',
+  Haas: '#DEE1E2',
+  Audi: '#FF2D00',
+  Williams: '#1868DB',
+  'Aston Martin': '#229971',
+  Cadillac: '#AAAAAD',
+};
+
+const API_TEAMS = {
+  mercedes: 'Mercedes',
+  ferrari: 'Ferrari',
+  red_bull: 'Red Bull',
+  mclaren: 'McLaren',
+  rb: 'Racing Bulls',
+  alpine: 'Alpine',
+  haas: 'Haas',
+  audi: 'Audi',
+  sauber: 'Audi',
+  williams: 'Williams',
+  aston_martin: 'Aston Martin',
+  cadillac: 'Cadillac',
+};
+
+const NATIONALITY_CODES = {
+  American: 'USA', Argentine: 'ARG', Australian: 'AUS', Austrian: 'AUT', Belgian: 'BEL',
+  Brazilian: 'BRA', British: 'GBR', Bulgarian: 'BUL', Canadian: 'CAN', Chinese: 'CHN',
+  Danish: 'DEN', Dutch: 'NED', Finnish: 'FIN', French: 'FRA', German: 'GER',
+  Indian: 'IND', Irish: 'IRL', Italian: 'ITA', Japanese: 'JPN', Mexican: 'MEX',
+  Monegasque: 'MON', 'New Zealander': 'NZL', Norwegian: 'NOR', Paraguayan: 'PAR',
+  Polish: 'POL', Spanish: 'ESP', Swedish: 'SWE', Swiss: 'SUI', Thai: 'THA',
+};
+
+const TABLE_FONT = { fontFamily: "'Titillium Web', system-ui, sans-serif" };
+
+function TeamDot({ team }) {
+  return (
+    <span
+      className="inline-block w-3.5 h-3.5 rounded-full shrink-0"
+      style={{ backgroundColor: TEAM_COLORS[team] || '#52525b' }}
+    />
+  );
+}
+
+function TeamCell({ team }) {
+  return (
+    <span className="flex items-center gap-2 whitespace-nowrap">
+      <TeamDot team={team} />
+      {team}
+    </span>
+  );
+}
+
+// Nombre del jugador dentro de un cuadro con el color de su equipo
+function PlayerBadge({ name, team }) {
+  const color = TEAM_COLORS[team] || '#52525b';
+  // Texto negro sobre los colores claros, blanco sobre los oscuros
+  const light = ['Mercedes', 'McLaren', 'Haas', 'Cadillac', 'Racing Bulls'].includes(team);
+  return (
+    <span
+      className="inline-block px-2.5 py-1 rounded font-bold whitespace-nowrap"
+      style={{ backgroundColor: color, color: light ? '#000' : '#fff' }}
+    >
+      {name}
+    </span>
+  );
+}
+
+// Formato de tabla al estilo de la web de F1
+function F1Table({ columns, rows, emptyText }) {
+  const align = (i) => (i === columns.length - 1 ? 'text-right' : 'text-left');
+  return (
+    <div className="overflow-x-auto bg-black rounded-xl px-3" style={TABLE_FONT}>
+      <table className="w-full text-xs sm:text-sm border-collapse">
+        <thead>
+          <tr className="border-b border-zinc-600 text-[11px] text-zinc-400 uppercase">
+            {columns.map((col, i) => (
+              <th key={col} className={`py-3 px-2 font-semibold ${align(i)}`}>
+                {col}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key} className="border-b border-zinc-800 hover:bg-zinc-900">
+              {row.cells.map((cell, i) => (
+                <td key={columns[i]} className={`py-3 px-2 font-bold text-white ${align(i)}`}>
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={columns.length} className="py-6 text-center text-zinc-500">
+                {emptyText}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+const playerRows = (list) =>
+  list.map((row, idx) => ({
+    key: row.userId,
+    cells: [
+      idx + 1,
+      <PlayerBadge name={row.nickname} team={row.favoriteTeam} />,
+      <span className="whitespace-nowrap">{row.favoriteDriver}</span>,
+      <TeamCell team={row.favoriteTeam} />,
+      row.points,
+    ],
+  }));
+
+const PLAYER_COLUMNS = ['Pos.', 'Jugador', 'Piloto', 'Equipo', 'Pts.'];
+
+function Championship() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const load = async () => {
+      try {
+        let result = await fetchStandings(CHAMPIONSHIP_SEASON);
+        // Antes de la primera carrera se muestra la temporada anterior
+        if (!result.drivers.length) result = await fetchStandings(CHAMPIONSHIP_SEASON - 1);
+        if (active) {
+          setData(result);
+          setError(false);
+        }
+      } catch (err) {
+        console.warn('No se pudo cargar el campeonato:', err);
+        if (active) setError(true);
+      }
+    };
+    load();
+    const timer = setInterval(load, 10 * 60 * 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
+
+  if (!data) {
+    return (
+      <p className="bg-[#141418] border border-zinc-800 rounded-xl p-4 text-sm text-zinc-300">
+        {error ? 'No se pudo cargar el campeonato. Probá más tarde.' : 'Cargando campeonato...'}
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-[#141418] border border-zinc-800 rounded-xl p-4">
+        <h2 className="text-lg font-black text-white uppercase">Campeonato {data.season}</h2>
+        <p className="text-xs text-zinc-400">
+          Después de la fecha {data.round}
+          {data.season !== CHAMPIONSHIP_SEASON &&
+            ` • La temporada ${CHAMPIONSHIP_SEASON} todavía no tiene resultados`}
+        </p>
+      </div>
+      <h3 className="text-sm font-black uppercase text-white">Mundial de Pilotos</h3>
+      <F1Table
+        columns={['Pos.', 'Piloto', 'Nacionalidad', 'Equipo', 'Pts.']}
+        emptyText="Sin datos todavía."
+        rows={data.drivers.map((d) => {
+          const team = d.Constructors?.[d.Constructors.length - 1];
+          const teamName = API_TEAMS[team?.constructorId] || team?.name || '-';
+          return {
+            key: d.Driver.driverId,
+            cells: [
+              d.positionText || d.position,
+              <span className="flex items-center gap-2 whitespace-nowrap">
+                <TeamDot team={teamName} />
+                {d.Driver.givenName} {d.Driver.familyName}
+              </span>,
+              NATIONALITY_CODES[d.Driver.nationality] || d.Driver.nationality,
+              <TeamCell team={teamName} />,
+              d.points,
+            ],
+          };
+        })}
+      />
+
+      <h3 className="text-sm font-black uppercase text-white">Mundial de Constructores</h3>
+      <F1Table
+        columns={['Pos.', 'Equipo', 'Pts.']}
+        emptyText="Sin datos todavía."
+        rows={data.teams.map((t) => ({
+          key: t.Constructor.constructorId,
+          cells: [
+            t.positionText || t.position,
+            <TeamCell team={API_TEAMS[t.Constructor.constructorId] || t.Constructor.name} />,
+            t.points,
+          ],
+        }))}
+      />
+      <p className="text-[11px] text-zinc-300">Datos: Jolpica-F1</p>
+    </div>
+  );
+}
+
 function App() {
   const background = useBackground();
   const [user, setUser] = useState(null);
@@ -794,6 +1039,14 @@ function App() {
 
   useEffect(() => {
     document.title = 'F1UM CABA';
+
+    if (!document.getElementById('f1um-font')) {
+      const font = document.createElement('link');
+      font.id = 'f1um-font';
+      font.rel = 'stylesheet';
+      font.href = 'https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700&display=swap';
+      document.head.appendChild(font);
+    }
 
     // Ícono de la pestaña: el mismo logo del encabezado
     let icon = document.querySelector("link[rel~='icon']");
@@ -2096,6 +2349,18 @@ function App() {
             </button>
 
             <button
+              onClick={() => setActiveTab('championship')}
+              className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 border transition ${
+                activeTab === 'championship'
+                  ? 'bg-[#E10600] text-white border-[#E10600]'
+                  : 'bg-[#141418] text-zinc-300 border-zinc-800 hover:border-[#E10600]/60'
+              }`}
+            >
+              <Flag className="w-4 h-4" />
+              Campeonato
+            </button>
+
+            <button
               onClick={() => setActiveTab('calendar')}
               className={`px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 border transition ${
                 activeTab === 'calendar'
@@ -2581,8 +2846,8 @@ function App() {
         )}
 
         {activeTab === 'standings' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <section className="lg:col-span-5 lg:sticky lg:top-24 bg-[#141418] border border-zinc-800 border-l-4 border-l-[#E10600] rounded-xl p-5 space-y-4">
+          <div className="space-y-6">
+            <section className="bg-[#141418] border border-zinc-800 border-l-4 border-l-[#E10600] rounded-xl p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-black uppercase text-white">Tabla General</h2>
@@ -2594,40 +2859,15 @@ function App() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs sm:text-sm border-collapse">
-                  <thead>
-                    <tr className="border-b border-zinc-800 text-[11px] text-zinc-400 uppercase">
-                      <th className="py-2 pr-2">#</th>
-                      <th className="py-2 px-2">Jugador</th>
-                      <th className="py-2 px-2 hidden sm:table-cell">Equipo</th>
-                      <th className="py-2 pl-2 text-right">Pts</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {standings.map((row, idx) => (
-                      <tr key={row.userId} className="border-b border-zinc-800/60">
-                        <td className="py-2.5 pr-2 font-black text-[#E10600]">{idx + 1}</td>
-                        <td className="py-2.5 px-2 font-bold text-white">
-                          <div>{row.nickname}</div>
-                          <div className="text-[10px] text-zinc-400 sm:hidden">{row.favoriteTeam}</div>
-                        </td>
-                        <td className="py-2.5 px-2 text-zinc-300 hidden sm:table-cell">{row.favoriteTeam}</td>
-                        <td className="py-2.5 pl-2 text-right font-black text-white">{row.points}</td>
-                      </tr>
-                    ))}
-                    {standings.length === 0 && (
-                      <tr>
-                        <td colSpan={4} className="py-6 text-center text-zinc-500">
-                          Aún no hay puntos calculados.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                <F1Table
+                  columns={PLAYER_COLUMNS}
+                  rows={playerRows(standings)}
+                  emptyText="Aún no hay puntos calculados."
+                />
               </div>
             </section>
 
-            <section className="lg:col-span-7 bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-5">
+            <section className="bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
                 <div>
                   <h2 className="text-base font-black uppercase text-white">Ranking por Carrera</h2>
@@ -2690,37 +2930,17 @@ function App() {
                 <div className="text-xs text-zinc-400 mb-2">
                   {activeRankingRace ? `${activeRankingRace.name} • ${activeRankingRace.circuit}` : 'Carrera'}
                 </div>
-                <table className="w-full text-left text-sm border-collapse">
-                  <thead>
-                    <tr className="border-b border-zinc-800 text-xs text-zinc-400 uppercase">
-                      <th className="py-2 pr-3">#</th>
-                      <th className="py-2 px-3">Jugador</th>
-                      <th className="py-2 px-3">Piloto</th>
-                      <th className="py-2 pl-3 text-right">Puntos</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {raceStandings.map((row, idx) => (
-                      <tr key={row.userId} className="border-b border-zinc-800/60">
-                        <td className="py-2.5 pr-3 font-black text-[#E10600]">{idx + 1}</td>
-                        <td className="py-2.5 px-3 font-bold text-white">{row.nickname}</td>
-                        <td className="py-2.5 px-3 text-zinc-300">{row.favoriteDriver}</td>
-                        <td className="py-2.5 pl-3 text-right font-black text-white">{row.points}</td>
-                      </tr>
-                    ))}
-                    {raceStandings.length === 0 && (
-                      <tr>
-                        <td colSpan={4} className="py-6 text-center text-zinc-500">
-                          Todavía no hay prodes cargados para esta carrera.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
+                <F1Table
+                  columns={PLAYER_COLUMNS}
+                  rows={playerRows(raceStandings)}
+                  emptyText="Todavía no hay prodes cargados para esta carrera."
+                />
               </div>
             </section>
           </div>
         )}
+
+        {activeTab === 'championship' && <Championship />}
 
         {activeTab === 'calendar' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
