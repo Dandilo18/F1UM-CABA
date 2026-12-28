@@ -3152,6 +3152,82 @@ export default function App() {
                         {q.type === 'driver'
                           ? 'Pilotos'
                           : q.type === 'team'
+                          ? 'Equipos'
+                          : q.type === 'choice'
+                          ? (q.options || []).join(' / ') || 'Opción'
+                          : 'Texto'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePreseasonQuestion(q.id)}
+                        className="p-1.5 rounded bg-zinc-800 hover:bg-red-900 text-zinc-300"
+                        title="Eliminar pregunta"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-[#0b0b0d] border border-dashed border-amber-500/50 rounded-xl p-4 space-y-3">
+                  <h4 className="text-xs font-black uppercase text-amber-400">
+                    Agregar pregunta de Pretemporada
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <input
+                      type="text"
+                      value={newPreseasonQuestion.label}
+                      onChange={(e) =>
+                        setNewPreseasonQuestion({ ...newPreseasonQuestion, label: e.target.value })
+                      }
+                      placeholder="Ej: ¿Quién será el rookie del año?"
+                      className="sm:col-span-6 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                    <select
+                      value={newPreseasonQuestion.type}
+                      onChange={(e) =>
+                        setNewPreseasonQuestion({ ...newPreseasonQuestion, type: e.target.value })
+                      }
+                      className="sm:col-span-3 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    >
+                      <option value="text">Texto libre</option>
+                      <option value="choice">Opciones</option>
+                      <option value="driver">Lista de Pilotos</option>
+                      <option value="team">Lista de Equipos</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={newPreseasonQuestion.optionsText}
+                      onChange={(e) =>
+                        setNewPreseasonQuestion({
+                          ...newPreseasonQuestion,
+                          optionsText: e.target.value,
+                        })
+                      }
+                      placeholder="Opciones (coma)"
+                      className="sm:col-span-3 bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddPreseasonQuestion}
+                    className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Agregar Pregunta
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleSavePreseasonTemplate}
+                  className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-sm font-bold"
+                >
+                  Guardar Plantilla Pretemporada
+                </button>
+              </div>
+            )}
+
             {adminSubTab === 'submissions' && (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 bg-[#0b0b0d] border border-zinc-800 rounded-xl p-4">
