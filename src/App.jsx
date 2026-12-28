@@ -1544,23 +1544,19 @@ export default function App() {
                   ) : (
                     <span className="text-xs font-bold px-2.5 py-1 rounded bg-emerald-950 border border-emerald-700 text-emerald-300">
                       Abierta
-                    </span>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
                   {mergeWithDefaultQuestions(selectedRace.questions, DEFAULT_QUESTIONS).map((q) => {
                     const isApprox = q.type === 'approx';
                     const isReadOnly = Boolean(selectedRace.locked || selectedRace.finished);
                     return (
                       <div
                         key={q.id}
-                        className={`rounded-xl p-3.5 bg-[#0b0b0d] ${
+                        className={`rounded-xl p-4 bg-[#0b0b0d] flex flex-col justify-between gap-3 h-full ${
                           isApprox ? 'border-2 border-amber-400' : 'border border-zinc-800'
                         }`}
                       >
-                        <div className="flex items-center justify-between mb-1.5">
-                          <label className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
+                        <div className="flex items-start justify-between gap-2 min-h-[44px]">
+                          <label className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5 leading-snug">
                             <span>{q.label}</span>
                             {isApprox && (
                               <span className="px-1.5 py-0.5 rounded bg-amber-400 text-zinc-950 text-[10px] font-black uppercase">
@@ -1573,7 +1569,9 @@ export default function App() {
                               </span>
                             )}
                           </label>
-                          <span className="text-[11px] font-bold text-[#E10600]">+{q.points} pts</span>
+                          <span className="text-[11px] font-bold text-[#E10600] whitespace-nowrap shrink-0">
+                            +{q.points} pts
+                          </span>
                         </div>
 
                         {q.type === 'approx' && !(q.options && q.options.length) ? (
@@ -1615,18 +1613,18 @@ export default function App() {
                       </span>
                       <span>Preguntas de la Carrera Sprint</span>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
                       {sprintOnlyQuestions.map((sq) => {
                         const isApprox = sq.type === 'approx' || sq.type === 'approx_text';
                         const isReadOnly = Boolean(selectedRace.locked || selectedRace.finished);
                         return (
                           <div
                             key={sq.id}
-                            className={`bg-[#0b0b0d] rounded-xl p-3 ${
+                            className={`bg-[#0b0b0d] rounded-xl p-4 flex flex-col justify-between gap-3 h-full ${
                               isApprox ? 'border-2 border-amber-400' : 'border border-sky-500/40'
                             }`}
                           >
-                            <label className="flex flex-wrap items-center justify-between gap-1 text-xs font-semibold text-zinc-200 mb-1.5">
+                            <label className="flex items-start justify-between gap-2 min-h-[44px] text-xs font-semibold text-zinc-200 leading-snug">
                               <span className="flex flex-wrap items-center gap-1.5">
                                 <span>{sq.label}</span>
                                 <span className="px-1.5 py-0.5 rounded bg-sky-400 text-zinc-950 text-[10px] font-black uppercase">
@@ -1643,7 +1641,9 @@ export default function App() {
                                   </span>
                                 )}
                               </span>
-                              <span className="text-[11px] font-bold text-sky-300">+{sq.points} pts</span>
+                              <span className="text-[11px] font-bold text-sky-300 whitespace-nowrap shrink-0">
+                                +{sq.points} pts
+                              </span>
                             </label>
                             {sq.type === 'approx_text' || (isApprox && !(sq.options && sq.options.length)) ? (
                               <input
@@ -1716,46 +1716,46 @@ export default function App() {
                   </div>
                   {preseasonConfig.finished && (
                     <span className="text-xs font-black px-3 py-1 rounded bg-white text-zinc-950 border border-zinc-200 uppercase tracking-wide">
-                      Terminado
-                    </span>
-                  )}
-                </div>
-
-                <form onSubmit={handleSavePreseason} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <form onSubmit={handleSavePreseason} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
                   {preseasonTemplate.map((q) => {
                     const opts = getPreseasonQuestionOptions(q);
                     return (
-                    <div key={q.id}>
-                      <label className="block text-xs text-zinc-400 mb-1">{q.label}</label>
-                      {opts.length > 0 ? (
-                        <select
-                          disabled={preseasonConfig.finished}
-                          value={preseasonDraft[q.id] ?? ''}
-                          onChange={(e) =>
-                            setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value })
-                          }
-                          className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
-                        >
-                          {opts.map((opt) => (
-                            <option key={opt} value={opt}>{opt}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          type="text"
-                          disabled={preseasonConfig.finished}
-                          value={preseasonDraft[q.id] ?? ''}
-                          onChange={(e) =>
-                            setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value })
-                          }
-                          placeholder="Escribí tu respuesta..."
-                          className="w-full bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
-                        />
-                      )}
-                    </div>
-                  );
+                      <div
+                        key={q.id}
+                        className="bg-[#0b0b0d] border border-zinc-800 rounded-xl p-4 flex flex-col justify-between gap-3 h-full"
+                      >
+                        <label className="block text-xs font-bold text-white leading-snug min-h-[36px]">
+                          {q.label}
+                        </label>
+                        {opts.length > 0 ? (
+                          <select
+                            disabled={preseasonConfig.finished}
+                            value={preseasonDraft[q.id] ?? ''}
+                            onChange={(e) =>
+                              setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value })
+                            }
+                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
+                          >
+                            {opts.map((opt) => (
+                              <option key={opt} value={opt}>{opt}</option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            type="text"
+                            disabled={preseasonConfig.finished}
+                            value={preseasonDraft[q.id] ?? ''}
+                            onChange={(e) =>
+                              setPreseasonDraft({ ...preseasonDraft, [q.id]: e.target.value })
+                            }
+                            placeholder="Escribí tu respuesta..."
+                            className="w-full bg-[#141418] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-70"
+                          />
+                        )}
+                      </div>
+                    );
                   })}
-                  <div className="md:col-span-3 flex items-center gap-3">
+                  <div className="md:col-span-2 lg:col-span-3 flex items-center gap-3 pt-1">
                     {preseasonConfig.finished ? (
                       <div className="px-4 py-2 rounded-lg bg-white text-zinc-950 text-xs font-black uppercase tracking-wide">
                         Terminado • Solo lectura
