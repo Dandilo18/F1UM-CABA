@@ -532,7 +532,7 @@ function AnswersTable({ questions, picks, usersMeta }) {
       </select>
 
       {rows.length === 0 ? (
-        <p className="text-xs text-zinc-500">Todavía no hay prodes cargados para este GP.</p>
+        <p className="text-xs text-zinc-500">Todavía no hay prodes cargados.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
@@ -1347,7 +1347,9 @@ function App() {
       setSubmissionsRaceId('');
       return;
     }
-    setSubmissionsRaceId((prev) => (races.some((r) => r.id === prev) ? prev : races[0].id));
+    setSubmissionsRaceId((prev) =>
+      prev === 'preseason' || races.some((r) => r.id === prev) ? prev : races[0].id
+    );
   }, [races]);
 
   useEffect(() => {
@@ -4462,6 +4464,7 @@ function App() {
                   onChange={(e) => setSubmissionsRaceId(e.target.value)}
                   className="bg-[#0b0b0d] border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white"
                 >
+                  <option value="preseason">Pretemporada</option>
                   {races.map((r) => (
                     <option key={r.id} value={r.id}>
                       R{Number(r.round) || 1} • {r.name}
@@ -4469,6 +4472,20 @@ function App() {
                   ))}
                 </select>
                 {(() => {
+                  if (submissionsRaceId === 'preseason') {
+                    return (
+                      <AnswersTable
+                        key="preseason"
+                        questions={preseasonTemplate.map((q) => ({
+                          ...q,
+                          key: q.id,
+                          options: getPreseasonQuestionOptions(q),
+                        }))}
+                        picks={preseasonPicks}
+                        usersMeta={usersMeta}
+                      />
+                    );
+                  }
                   const race = races.find((r) => r.id === submissionsRaceId);
                   if (!race) return null;
                   const questions = [
