@@ -1104,6 +1104,15 @@ function App() {
       document.head.appendChild(font);
     }
 
+    // La misma letra en toda la página, incluidos botones y campos
+    if (!document.getElementById('f1um-font-style')) {
+      const style = document.createElement('style');
+      style.id = 'f1um-font-style';
+      style.textContent =
+        "html, body, body *:not(pre) { font-family: 'Titillium Web', system-ui, sans-serif !important; }";
+      document.head.appendChild(style);
+    }
+
     // Ícono de la pestaña: el mismo logo del encabezado
     let icon = document.querySelector("link[rel~='icon']");
     if (!icon) {
