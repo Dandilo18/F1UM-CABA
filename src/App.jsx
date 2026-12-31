@@ -899,7 +899,15 @@ const playerRows = (list) =>
 const PLAYER_COLUMNS = ['Pos.', 'Jugador', 'Piloto', 'Equipo', 'Pts.'];
 
 // Imagen de la clasificación (PNG): con podio para una carrera, en franjas para la general
-const downloadStandingsImage = async (title, subtitle, list, podium = false, canvas = document.createElement('canvas')) => {
+const downloadStandingsImage = async (title, subtitle, list, podium = false, canvas = document.createElement('canvas'), photos = {}) => {
+  const images = {};
+  if (podium) {
+    await Promise.all(
+      list.slice(0, 3).map(async (row) => {
+        if (photos[row.userId]) images[row.userId] = await loadImage(photos[row.userId]);
+      })
+    );
+  }
   try {
     await Promise.all(
       [600, 900].map((weight) => document.fonts.load(`${weight} 30px "Titillium Web"`))
@@ -970,13 +978,25 @@ const downloadStandingsImage = async (title, subtitle, list, podium = false, can
     const center = x + 155;
     const ink = inkOf(row);
     rect(x, y, 310, height, colorOf(row));
-    write(index + 1, x + 22, y + 62, { size: 100, color: ink });
 
-    ctx.fillStyle = '#101014';
-    ctx.beginPath();
-    ctx.arc(center, y + 180, 68, 0, Math.PI * 2);
-    ctx.fill();
-    write(String(row.nickname).slice(0, 2), center, y + 180, { size: 58, align: 'center' });
+    const photo = images[row.userId];
+    if (photo) {
+      // llena el espacio sin deformar, priorizando la parte de arriba (la cara)
+      const areaHeight = height - 140;
+      const scale = Math.max(310 / photo.width, areaHeight / photo.height);
+      const sw = 310 / scale;
+      const sh = areaHeight / scale;
+      ctx.drawImage(photo, (photo.width - sw) / 2, 0, sw, sh, x, y, 310, areaHeight);
+      rect(x, y, 90, 110, colorOf(row));
+      write(index + 1, x + 45, y + 58, { size: 90, color: ink, align: 'center' });
+    } else {
+      write(index + 1, x + 22, y + 62, { size: 100, color: ink });
+      ctx.fillStyle = '#101014';
+      ctx.beginPath();
+      ctx.arc(center, y + 180, 68, 0, Math.PI * 2);
+      ctx.fill();
+      write(String(row.nickname).slice(0, 2), center, y + 180, { size: 58, align: 'center' });
+    }
 
     rect(x, y + height - 140, 310, 140, '#000000');
     write(row.nickname, center, y + height - 108, { size: 38, align: 'center', max: 280 });
@@ -1019,12 +1039,14 @@ const downloadStandingsImage = async (title, subtitle, list, podium = false, can
   }, 'image/png');
 };
 
-function DownloadButton({ title, subtitle, list, podium }) {
+function DownloadButton({ title, subtitle, list, podium, photos }) {
   if (!list.length) return null;
   return (
     <button
       type="button"
-      onClick={() => downloadStandingsImage(title, subtitle, list, podium)}
+      onClick={() =>
+        downloadStandingsImage(title, subtitle, list, podium, undefined, photos)
+      }
       className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold"
     >
       Descargar imagen
@@ -1049,6 +1071,31 @@ const compareFinishes = (a = [], b = []) => {
     if (diff) return diff;
   }
   return 0;
+};
+
+// ============================================================================
+// FOTOS DE PODIO (solo se usan en la imagen descargable)
+// ============================================================================
+const loadImage = (src) =>
+  new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+
+// Achica la foto para que entre en la base de datos (límite de 1 MB por documento)
+const shrinkPhoto = async (file) => {
+  const url = URL.createObjectURL(file);
+  const img = await loadImage(url);
+  URL.revokeObjectURL(url);
+  if (!img) throw new Error('No se pudo leer la imagen');
+  const scale = Math.min(1, 620 / Math.max(img.width, img.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/webp', 0.85);
 };
 
 function Championship() {
@@ -1140,6 +1187,7 @@ function Championship() {
 
 function App() {
   const background = useBackground();
+  const [podiumPhotos, setPodiumPhotos] = useState({});
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('standings');
@@ -1236,6 +1284,24 @@ function App() {
     () => Boolean(user?.email && ADMIN_EMAILS.includes(user.email.toLowerCase())),
     [user]
   );
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setPodiumPhotos({});
+      return undefined;
+    }
+    return onSnapshot(
+      collection(db, 'artifacts', appId, 'public', 'data', 'config'),
+      (snap) => {
+        const photos = {};
+        snap.docs.forEach((d) => {
+          if (d.id.startsWith('photo_')) photos[d.id.slice(6)] = d.data().photo;
+        });
+        setPodiumPhotos(photos);
+      },
+      (err) => console.warn('No se pudieron cargar las fotos:', err)
+    );
+  }, [isAdmin]);
 
   // Solo preguntas propias de Sprint (sin mezclar las de Plantilla Carrera)
   const sprintOnlyQuestions = useMemo(() => {
@@ -1962,6 +2028,25 @@ function App() {
       setTimeout(() => setProfileSavedMsg(''), 3000);
     } catch (err) {
       console.error('Error guardando perfil:', err);
+    }
+  };
+
+  const handlePodiumPhoto = async (uid, file) => {
+    if (!isAdmin) return;
+    try {
+      const ref = doc(db, 'artifacts', appId, 'public', 'data', 'config', `photo_${uid}`);
+      if (file) {
+        const photo = await shrinkPhoto(file);
+        if (photo.length > 900000) throw new Error('La imagen es demasiado pesada');
+        await setDoc(ref, { photo, updatedAt: Date.now() });
+        notifyAdmin('Foto de podio guardada.');
+      } else {
+        await deleteDoc(ref);
+        notifyAdmin('Foto de podio quitada.');
+      }
+    } catch (err) {
+      console.error(err);
+      window.alert(`No se pudo guardar la foto: ${err.message}`);
     }
   };
 
@@ -3211,8 +3296,13 @@ function App() {
                 {isAdmin && (
                   <DownloadButton
                   podium
+                  photos={podiumPhotos}
                   title="Resultado de la fecha"
-                  subtitle={activeRankingRace?.name || ''}
+                  subtitle={
+                    activeRankingRace
+                      ? `Fecha ${Number(activeRankingRace.round) || 1} / ${activeRankingRace.name}`
+                      : ''
+                  }
                   list={raceStandings}
                 />
                 )}
@@ -4719,6 +4809,7 @@ function App() {
                       <th className="py-2 px-3">Email</th>
                       <th className="py-2 px-3">Equipo</th>
                       <th className="py-2 pl-3">Piloto</th>
+                      <th className="py-2 pl-3">Foto de podio</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -4728,6 +4819,40 @@ function App() {
                         <td className="py-2 px-3">{u.email || '-'}</td>
                         <td className="py-2 px-3">{u.favoriteTeam || '-'}</td>
                         <td className="py-2 pl-3">{u.favoriteDriver || '-'}</td>
+                        <td className="py-2 pl-3">
+                          <div className="flex items-center gap-2">
+                            {podiumPhotos[u.id] && (
+                              <img
+                                src={podiumPhotos[u.id]}
+                                alt=""
+                                className="w-9 h-9 rounded object-cover object-top"
+                              />
+                            )}
+                            <label className="px-2.5 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 font-bold text-white cursor-pointer whitespace-nowrap">
+                              {podiumPhotos[u.id] ? 'Cambiar' : 'Subir foto'}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (file) handlePodiumPhoto(u.id, file);
+                                }}
+                              />
+                            </label>
+                            {podiumPhotos[u.id] && (
+                              <button
+                                type="button"
+                                onClick={() => handlePodiumPhoto(u.id, null)}
+                                className="text-zinc-400 hover:text-red-500"
+                                title="Quitar foto"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
