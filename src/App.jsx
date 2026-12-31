@@ -898,6 +898,159 @@ const playerRows = (list) =>
 
 const PLAYER_COLUMNS = ['Pos.', 'Jugador', 'Piloto', 'Equipo', 'Pts.'];
 
+// Imagen de la clasificación (PNG): con podio para una carrera, en franjas para la general
+const downloadStandingsImage = async (title, subtitle, list, podium = false, canvas = document.createElement('canvas')) => {
+  try {
+    await Promise.all(
+      [600, 900].map((weight) => document.fonts.load(`${weight} 30px "Titillium Web"`))
+    );
+  } catch {
+    // si la fuente no carga, se usa la del sistema
+  }
+
+  const WIDTH = 1080;
+  const ROW = 82;
+  const HEADER = 250;
+  const top3 = podium ? list.slice(0, 3) : [];
+  const rest = list.slice(top3.length);
+  const podiumHeight = podium ? 520 : 0;
+  canvas.width = WIDTH;
+  canvas.height = HEADER + podiumHeight + rest.length * ROW + 90;
+  const ctx = canvas.getContext('2d');
+
+  const colorOf = (row) => TEAM_COLORS[row.favoriteTeam] || '#52525b';
+  const inkOf = (row) =>
+    ['Mercedes', 'McLaren', 'Haas', 'Cadillac', 'Racing Bulls'].includes(row.favoriteTeam)
+      ? '#0b0b0d'
+      : '#ffffff';
+
+  const rect = (x, y, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  };
+
+  // achica la letra hasta que el texto entre en el ancho disponible
+  const write = (text, x, y, { size = 26, weight = 900, color = '#fff', align = 'left', max = 1000 } = {}) => {
+    const value = String(text).toUpperCase();
+    let current = size;
+    do {
+      ctx.font = `${weight} ${current}px "Titillium Web", sans-serif`;
+      current -= 2;
+    } while (ctx.measureText(value).width > max && current > 12);
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.fillText(value, x, y);
+  };
+
+  ctx.textBaseline = 'middle';
+  rect(0, 0, WIDTH, canvas.height, '#101014');
+
+  // banda a cuadros
+  for (let col = 0; col < 60; col += 1) {
+    for (let line = 0; line < 2; line += 1) {
+      rect(col * 18, line * 18, 18, 18, (col + line) % 2 ? '#101014' : '#ffffff');
+    }
+  }
+  rect(0, 36, WIDTH, 8, '#E10600');
+
+  write('F1UM CABA', 50, 90, { size: 32, color: '#E10600' });
+  write(title, 50, 147, { size: 68, max: 980 });
+  write(subtitle, 50, 207, { size: 30, weight: 600, color: '#a1a1aa', max: 980 });
+
+  // podio: 2º, 1º y 3º
+  [
+    { index: 1, x: 50, offset: 55 },
+    { index: 0, x: 385, offset: 0 },
+    { index: 2, x: 720, offset: 85 },
+  ].forEach(({ index, x, offset }) => {
+    const row = top3[index];
+    if (!row) return;
+    const y = HEADER + offset;
+    const height = 480 - offset;
+    const center = x + 155;
+    const ink = inkOf(row);
+    rect(x, y, 310, height, colorOf(row));
+    write(index + 1, x + 22, y + 62, { size: 100, color: ink });
+
+    ctx.fillStyle = '#101014';
+    ctx.beginPath();
+    ctx.arc(center, y + 180, 68, 0, Math.PI * 2);
+    ctx.fill();
+    write(String(row.nickname).slice(0, 2), center, y + 180, { size: 58, align: 'center' });
+
+    rect(x, y + height - 140, 310, 140, '#000000');
+    write(row.nickname, center, y + height - 108, { size: 38, align: 'center', max: 280 });
+    write(row.favoriteDriver || '-', center, y + height - 68, {
+      size: 22, weight: 600, color: '#a1a1aa', align: 'center', max: 280,
+    });
+    write(`${row.points} pts`, center, y + height - 28, {
+      size: 36, color: '#D9F950', align: 'center', max: 280,
+    });
+  });
+
+  rest.forEach((row, i) => {
+    const y = HEADER + podiumHeight + i * ROW;
+    const middle = y + 37;
+    const ink = inkOf(row);
+    rect(50, y, 100, 74, '#1c1c22');
+    write(i + 1 + top3.length, 100, middle, { size: 38, color: '#E10600', align: 'center' });
+    rect(156, y, 694, 74, colorOf(row));
+    write(row.nickname, 180, middle, { size: 36, color: ink, max: 340 });
+    write(row.favoriteDriver || '-', 830, middle - 13, {
+      size: 22, weight: 600, color: ink, align: 'right', max: 290,
+    });
+    write(row.favoriteTeam || '-', 830, middle + 16, { size: 20, color: ink, align: 'right', max: 290 });
+    rect(856, y, 174, 74, '#E10600');
+    write(row.points, 943, middle, { size: 44, align: 'center', max: 150 });
+  });
+
+  write(`${list.length} jugadores`, WIDTH / 2, canvas.height - 42, {
+    size: 24, weight: 600, color: '#a1a1aa', align: 'center',
+  });
+
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${title} ${subtitle}`.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase() + '.png';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }, 'image/png');
+};
+
+function DownloadButton({ title, subtitle, list, podium }) {
+  if (!list.length) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => downloadStandingsImage(title, subtitle, list, podium)}
+      className="px-4 py-2 rounded-lg bg-[#E10600] hover:bg-[#c20500] text-white text-xs font-bold"
+    >
+      Descargar imagen
+    </button>
+  );
+}
+
+// ============================================================================
+// DESEMPATES
+// ============================================================================
+// Ranking de una carrera: más puntos; si empatan, quien mandó antes el prode
+const byPointsThenTime = (a, b) => b.points - a.points || a.sentAt - b.sentAt;
+
+const hasResults = (race) =>
+  [race.results, race.sprintResults].some((r) => Object.values(r || {}).some((v) => v !== ''));
+
+// General: a igual puntaje, más primeros puestos en las carreras; después más segundos, etc.
+const compareFinishes = (a = [], b = []) => {
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i += 1) {
+    const diff = (b[i] || 0) - (a[i] || 0);
+    if (diff) return diff;
+  }
+  return 0;
+};
+
 function Championship() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(false);
@@ -1100,7 +1253,7 @@ function App() {
       const font = document.createElement('link');
       font.id = 'f1um-font';
       font.rel = 'stylesheet';
-      font.href = 'https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700&display=swap';
+      font.href = 'https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;900&display=swap';
       document.head.appendChild(font);
     }
 
@@ -1397,6 +1550,9 @@ function App() {
       return map.get(uid);
     };
 
+    // Todos los registrados aparecen, aunque todavía no tengan puntos
+    usersMeta.forEach((u) => ensureEntry(u.id, u.email));
+
     const approxByRace = {};
     for (const p of picks) {
       const race = races.find((r) => r.id === p.raceId);
@@ -1419,7 +1575,32 @@ function App() {
       });
     }
 
-    return Array.from(map.values()).sort((a, b) => b.points - a.points);
+    // Puesto de cada jugador en las carreras que ya tienen resultados
+    const finishes = {};
+    races.filter(hasResults).forEach((race) => {
+      const racePicks = picks.filter((p) => p.raceId === race.id);
+      const approx = calculateApproxPoints(race, racePicks, sprintOnlyQuestions);
+      racePicks
+        .map((p) => ({
+          userId: p.userId,
+          sentAt: Number(p.sentAt || p.updatedAt || 0),
+          points:
+            calculateRaceScore(race, p.answers, p.sprintAnswers, sprintOnlyQuestions) +
+            (approx[p.id] || 0),
+        }))
+        .sort(byPointsThenTime)
+        .forEach((entry, position) => {
+          finishes[entry.userId] = finishes[entry.userId] || [];
+          finishes[entry.userId][position] = (finishes[entry.userId][position] || 0) + 1;
+        });
+    });
+
+    return Array.from(map.values()).sort(
+      (a, b) =>
+        b.points - a.points ||
+        compareFinishes(finishes[a.userId], finishes[b.userId]) ||
+        a.nickname.localeCompare(b.nickname, 'es')
+    );
   }, [picks, races, usersMeta, sprintOnlyQuestions, preseasonPicks, preseasonTemplate]);
 
   const raceStandings = useMemo(() => {
@@ -1434,12 +1615,13 @@ function App() {
         nickname: meta?.nickname || p.email?.split('@')[0] || `Jugador ${p.userId.slice(0, 5)}`,
         favoriteTeam: meta?.favoriteTeam || '-',
         favoriteDriver: meta?.favoriteDriver || '-',
+        sentAt: Number(p.sentAt || p.updatedAt || 0),
         points:
           calculateRaceScore(race, p.answers, p.sprintAnswers, sprintOnlyQuestions) +
           (approx[p.id] || 0),
       };
     });
-    return list.sort((a, b) => b.points - a.points);
+    return list.sort(byPointsThenTime);
   }, [picks, races, usersMeta, selectedRankingRaceId, sprintOnlyQuestions]);
 
   const activeRankingRace = useMemo(
@@ -2949,6 +3131,11 @@ function App() {
                   emptyText="Aún no hay puntos calculados."
                 />
               </div>
+              <div>
+                {isAdmin && (
+                  <DownloadButton title="Tabla General" subtitle="Temporada 2027" list={standings} />
+                )}
+              </div>
             </section>
 
             <section className="bg-[#141418] border border-zinc-800 rounded-xl p-5 space-y-5">
@@ -3019,6 +3206,16 @@ function App() {
                   rows={playerRows(raceStandings)}
                   emptyText="Todavía no hay prodes cargados para esta carrera."
                 />
+              </div>
+              <div>
+                {isAdmin && (
+                  <DownloadButton
+                  podium
+                  title="Resultado de la fecha"
+                  subtitle={activeRankingRace?.name || ''}
+                  list={raceStandings}
+                />
+                )}
               </div>
             </section>
           </div>
